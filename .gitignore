@@ -1,0 +1,6 @@
+node_modules
+.env
+dist
+Routing/.venv/
+Routing/data/
+Routing/__pycache__/

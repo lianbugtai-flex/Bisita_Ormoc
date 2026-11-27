@@ -1,0 +1,26 @@
+# Bisita Ormoc (MERN + Tailwind)
+
+## Backend
+cd Backend
+npm install
+cp .env.example .env     (then set your MongoDB connection string, JWT_SECRET, and admin account)
+npm run dev              -> http://localhost:5000
+
+The configured admin account is created on first startup when `ADMIN_EMAIL`, `ADMIN_USERNAME`,
+and `ADMIN_PASSWORD` are set. Existing super-admin accounts are migrated to the admin role.
+Admins can manage user account status; Notifications, Support inbox, and Photo approval are
+presentational sections for now.
+
+The Ormoc map requests animated, road-following walking routes from the local router in
+`Routing/`. Follow [Routing/README.md](./Routing/README.md) to build the local road graph and
+start the service on `http://localhost:5002`; port 5001 is used by the Bisita API. The Vite
+development server proxies `/routing` requests to the router. Set `VITE_ROUTING_API_URL` in
+`Frontend/.env` to use another local address. The map only requests routes when both endpoints
+are inside Ormoc City; it does not fall back to an approximate route if the local service is
+unavailable.
+
+## Frontend
+cd Frontend
+npm install
+npm run dev              -> http://localhost:5173
+Add your Ormoc photo at Frontend/public/ormoc.jpg for the left-side image.

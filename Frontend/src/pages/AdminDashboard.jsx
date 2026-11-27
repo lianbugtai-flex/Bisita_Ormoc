@@ -1,0 +1,391 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
+import api from "../api.js";
+
+const pageSize = 5;
+
+const sections = [
+  { id: "overview", label: "Overview", icon: "▦", eyebrow: "Workspace" },
+  { id: "users", label: "User management", icon: "♧", eyebrow: "Management" },
+  { id: "notifications", label: "Notifications", icon: "♧", eyebrow: "Communications" },
+  { id: "support", label: "Support inbox", icon: "➤", eyebrow: "User care" },
+  { id: "photo-approval", label: "Photo approval", icon: "▧", eyebrow: "Content" },
+];
+
+function initials(username = "") {
+  return username
+    .split(/[ ._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("");
+}
+
+function formatDate(value) {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("en", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(new Date(value));
+}
+
+function downloadCsv(users) {
+  const rows = [
+    ["Username", "Email", "Status", "Joined"],
+    ...users.map((user) => [
+      user.username,
+      user.email,
+      user.status,
+      formatDate(user.createdAt),
+    ]),
+  ];
+  const csv = rows
+    .map((row) =>
+      row
+        .map((cell) => {
+          const value = String(cell);
+          const safeValue = /^[=+\-@]/.test(value) ? `'${value}` : value;
+          return `"${safeValue.replaceAll('"', '""')}"`;
+        })
+        .join(",")
+    )
+    .join("\r\n");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  link.download = "bisita-ormoc-users.csv";
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+function UserManagement() {
+  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [openActions, setOpenActions] = useState("");
+
+  const loadUsers = async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const { data } = await api.get("/admin/users");
+      setUsers(data.users);
+    } catch (error) {
+      setLoadError(error.response?.data?.message || "Unable to load users.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadUsers();
+  }, []);
+
+  const filteredUsers = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return users.filter((user) => {
+      const matchesSearch =
+        !query ||
+        user.username.toLowerCase().includes(query) ||
+        user.email.toLowerCase().includes(query);
+      return matchesSearch && (statusFilter === "all" || user.status === statusFilter);
+    });
+  }, [users, search, statusFilter]);
+  const pageCount = Math.max(1, Math.ceil(filteredUsers.length / pageSize));
+  const visibleUsers = filteredUsers.slice((page - 1) * pageSize, page * pageSize);
+  const firstPageNumber = Math.max(1, Math.min(page - 2, pageCount - 4));
+  const pageNumbers = Array.from(
+    { length: Math.min(pageCount, 5) },
+    (_, index) => firstPageNumber + index
+  );
+
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
+
+  const changeStatus = async (user) => {
+    const status = user.status === "active" ? "deactivated" : "active";
+    try {
+      const { data } = await api.patch(`/admin/users/${user.id}`, { status });
+      setUsers((current) => current.map((item) => item.id === user.id ? data.user : item));
+      setNotice(`User ${status === "active" ? "activated" : "deactivated"}.`);
+      setOpenActions("");
+    } catch (error) {
+      setNotice(error.response?.data?.message || "Unable to update user status.");
+    }
+  };
+
+  return (
+    <>
+      <div className="mb-6">
+        <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-ocean">Management</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">User management</h1>
+        <p className="mt-2 text-sm text-slate-500">Search, review, and manage registered user accounts.</p>
+      </div>
+
+      {notice && (
+        <div className="mb-4 flex items-center justify-between rounded-xl border border-mist bg-white px-4 py-3 text-sm" role="status">
+          <span>{notice}</span>
+          <button aria-label="Dismiss message" className="text-deep-sea/60" onClick={() => setNotice("")} type="button">×</button>
+        </div>
+      )}
+
+      <section className="overflow-visible rounded-2xl border border-[#dce6f0] bg-white shadow-sm">
+        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center">
+          <label className="flex min-w-0 flex-1 items-center gap-3 rounded-lg border border-mist bg-cloud px-3 py-2.5 text-sm text-deep-sea/50 sm:max-w-md">
+            <span aria-hidden="true">⌕</span>
+            <input
+              aria-label="Search users"
+              className="w-full bg-transparent outline-none placeholder:text-deep-sea/40"
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+              placeholder="Search users…"
+              value={search}
+            />
+          </label>
+          <select
+            aria-label="Filter by status"
+            className="rounded-lg border border-mist bg-white px-3 py-2.5 text-sm font-semibold text-deep-sea outline-none focus:border-ocean"
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setPage(1);
+            }}
+            value={statusFilter}
+          >
+            <option value="all">All statuses</option>
+            <option value="active">Active</option>
+            <option value="deactivated">Deactivated</option>
+          </select>
+          <button
+            className="rounded-lg border border-mist px-4 py-2.5 text-sm font-semibold text-deep-sea hover:bg-cloud"
+            onClick={() => downloadCsv(filteredUsers)}
+            type="button"
+          >
+            Export
+          </button>
+        </div>
+
+        {loadError && (
+          <div className="m-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+            {loadError}{" "}
+            <button className="font-semibold underline" onClick={loadUsers} type="button">Retry</button>
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-left">
+            <thead className="bg-[#f5f8fb] text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="px-4 py-3.5">User</th>
+                <th className="px-4 py-3.5">Email</th>
+                <th className="px-4 py-3.5">Status</th>
+                <th className="px-4 py-3.5">Joined</th>
+                <th className="px-4 py-3.5 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs text-slate-600">
+              {loading ? (
+                <tr><td className="px-4 py-10 text-center" colSpan="5">Loading users…</td></tr>
+              ) : visibleUsers.length ? (
+                visibleUsers.map((user) => (
+                  <tr className="hover:bg-cloud/50" key={user.id}>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2.5">
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#e1eef7] text-[10px] font-semibold text-ocean">
+                          {initials(user.username)}
+                        </span>
+                        <span className="font-bold text-slate-800">{user.username}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">{user.email}</td>
+                    <td className="px-4 py-3">
+                      <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                        user.status === "active" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"
+                      }`}>
+                        {user.status === "active" ? "Active" : "Deactivated"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">{formatDate(user.createdAt)}</td>
+                    <td className="relative px-4 py-3 text-center">
+                      <button
+                        aria-expanded={openActions === user.id}
+                        aria-label={`Actions for ${user.username}`}
+                        className="rounded-lg px-3 py-1 text-lg text-slate-500 hover:bg-cloud"
+                        onClick={() => setOpenActions(openActions === user.id ? "" : user.id)}
+                        type="button"
+                      >
+                        •••
+                      </button>
+                      {openActions === user.id && (
+                        <div className="absolute right-8 top-10 z-10 w-40 rounded-xl border border-mist bg-white p-1 text-left shadow-lg">
+                          <button
+                            className="w-full rounded-lg px-3 py-2 text-left hover:bg-cloud"
+                            onClick={() => changeStatus(user)}
+                            type="button"
+                          >
+                            {user.status === "active" ? "Deactivate" : "Activate"}
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="px-4 py-12 text-center text-sm text-slate-500" colSpan="5">
+                    {users.length ? "No users match your search." : "No registered users yet."}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 text-[10px] text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+          <span>
+            Showing {filteredUsers.length ? (page - 1) * pageSize + 1 : 0}–
+            {Math.min(page * pageSize, filteredUsers.length)} of {filteredUsers.length}
+          </span>
+          <div aria-label="Pagination" className="flex items-center justify-end gap-1">
+            <button
+              aria-label="Previous page"
+              className="size-7 rounded border border-slate-200 disabled:opacity-40"
+              disabled={page <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+              type="button"
+            >
+              ‹
+            </button>
+            {pageNumbers.map((pageNumber) => (
+              <button
+                aria-current={pageNumber === page ? "page" : undefined}
+                className={`size-7 rounded border ${
+                  pageNumber === page ? "border-ocean bg-ocean font-bold text-white" : "border-slate-200 hover:bg-cloud"
+                }`}
+                key={pageNumber}
+                onClick={() => setPage(pageNumber)}
+                type="button"
+              >
+                {pageNumber}
+              </button>
+            ))}
+            <button
+              aria-label="Next page"
+              className="size-7 rounded border border-slate-200 disabled:opacity-40"
+              disabled={page >= pageCount}
+              onClick={() => setPage((current) => Math.min(pageCount, current + 1))}
+              type="button"
+            >
+              ›
+            </button>
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function EmptySection({ section }) {
+  return (
+    <div className="mb-6">
+      <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-ocean">{section.eyebrow}</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">{section.label}</h1>
+      <section className="mt-6 grid min-h-64 place-items-center rounded-2xl border border-[#dce6f0] bg-white p-8 text-center shadow-sm">
+        <div>
+          <span aria-hidden="true" className="text-3xl text-ocean">{section.icon}</span>
+          <p className="mt-3 font-semibold text-deep-sea">{section.label} is not set up yet</p>
+          <p className="mt-1 text-sm text-slate-500">This section is ready for a future update.</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export default function AdminDashboard() {
+  const { user, logout } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const sectionId = location.pathname.split("/")[2] || "users";
+  const activeSection = sections.find((section) => section.id === sectionId) || sections[1];
+
+  useEffect(() => {
+    if (!sections.some((section) => section.id === sectionId)) {
+      navigate("/admin/users", { replace: true });
+    }
+  }, [navigate, sectionId]);
+
+  return (
+    <div className="min-h-screen bg-cloud text-deep-sea">
+      <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-mist bg-white px-4 sm:px-7">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-deep-sea text-xl text-white">⌖</span>
+          <span className="whitespace-nowrap text-lg font-bold">
+            Bisita <span className="font-normal text-ocean">Ormoc</span>
+          </span>
+        </div>
+        <button
+          aria-label="Sign out"
+          className="grid size-10 place-items-center rounded-full bg-mist font-bold text-deep-sea"
+          onClick={logout}
+          title={`Sign out ${user?.username || ""}`}
+          type="button"
+        >
+          {initials(user?.username) || "AD"}
+        </button>
+      </header>
+
+      <div className="flex min-h-[calc(100vh-4rem)] flex-col md:flex-row">
+        <aside className="w-full shrink-0 border-b border-mist bg-white px-3 py-4 md:w-60 md:border-b-0 md:border-r md:px-3 md:py-6">
+          <div className="mb-4 flex items-center gap-3 border-b border-mist px-2 pb-4">
+            <span className="grid size-10 place-items-center rounded-full bg-mist font-bold">{initials(user?.username) || "AD"}</span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold">{user?.username || "Admin"}</p>
+              <span className="mt-1 inline-block rounded-full bg-[#e1eef7] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ocean">
+                Admin
+              </span>
+            </div>
+          </div>
+          <nav aria-label="Admin navigation" className="grid grid-cols-2 gap-1 md:block">
+            {sections.map((section) => (
+              <Link
+                aria-current={activeSection.id === section.id ? "page" : undefined}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium ${
+                  activeSection.id === section.id
+                    ? "bg-[#e6f0f9] font-bold text-deep-sea"
+                    : "text-deep-sea/70 hover:bg-cloud"
+                }`}
+                key={section.id}
+                to={`/admin/${section.id}`}
+              >
+                <span aria-hidden="true" className="w-5 text-center text-base">{section.icon}</span>
+                <span>{section.label}</span>
+              </Link>
+            ))}
+          </nav>
+          <div className="mt-5 hidden rounded-xl bg-[#eef2ff] p-4 md:block">
+            <span aria-hidden="true" className="text-lg">⬡</span>
+            <p className="mt-2 text-xs font-bold">Admin workspace</p>
+            <p className="mt-1 text-[10px] text-deep-sea/60">Management portal</p>
+          </div>
+        </aside>
+
+        <main className="min-w-0 flex-1 px-4 py-7 sm:px-7 lg:px-10 lg:py-10">
+          <div className="mx-auto max-w-7xl">
+            {activeSection.id === "users" ? (
+              <UserManagement />
+            ) : (
+              <EmptySection section={activeSection} />
+            )}
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

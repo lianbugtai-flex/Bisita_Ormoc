@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces", Georgia, serif;
+  --color-cloud: #eff3ff;
+  --color-mist: #bdd7e7;
+  --color-sky: #6baed6;
+  --color-ocean: #3182bd;
+  --color-deep-sea: #08519c;
+}
+
+body {
+  background: var(--color-cloud);
+  color: var(--color-deep-sea);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.ormoc-marker {
+  border: 0;
+  background: transparent;
+}
+
+.ormoc-marker-dot {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 3px solid white;
+  border-radius: 12px;
+  background: #0b579f;
+  color: white;
+  box-shadow: 0 5px 16px rgb(8 50 86 / 28%);
+  transform: rotate(45deg);
+}
+
+.ormoc-marker-dot span {
+  transform: rotate(-45deg);
+}
+
+.ormoc-cluster {
+  border: 0;
+  background: transparent;
+}
+
+.ormoc-cluster span {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #1a73e8;
+  color: white;
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 3px 12px rgb(22 61 96 / 32%);
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  font-family: var(--font-sans);
+}
+
+.leaflet-popup-content {
+  margin: 12px 16px;
+}
+
+.leaflet-control-attribution {
+  font-size: 9px;
+}
+
+.route-preview-shadow {
+  stroke-opacity: 0.95;
+}
+
+.route-preview-line {
+  stroke-dasharray: none;
+}
+
+.route-preview-outline {
+  stroke-opacity: 0.95;
+}
+
+.route-flow-line {
+  stroke-dasharray: 1 17;
+  animation: route-dash 0.9s linear infinite;
+}
+
+@keyframes route-dash {
+  to {
+    stroke-dashoffset: -26;
+  }
+}
