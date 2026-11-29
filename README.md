@@ -23,4 +23,4 @@ if local road data is unavailable or disconnected.
 cd Frontend
 npm install
 npm run dev              -> http://localhost:5173
-Add your Ormoc photo at Frontend/public/ormoc.jpg for the left-side image.
+The sign-in, welcome, and account-creation pages show a rotating three-photo Ormoc slideshow.
