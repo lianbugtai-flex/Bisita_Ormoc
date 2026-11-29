@@ -11,13 +11,13 @@ and `ADMIN_PASSWORD` are set. Existing super-admin accounts are migrated to the 
 Admins can manage user account status; Notifications, Support inbox, and Photo approval are
 presentational sections for now.
 
-The Ormoc map requests animated, road-following walking routes from the local router in
-`Routing/`. Follow [Routing/README.md](./Routing/README.md) to build the local road graph and
-start the service on `http://localhost:5002`; port 5001 is used by the Bisita API. The Vite
-development server proxies `/routing` requests to the router. Set `VITE_ROUTING_API_URL` in
-`Frontend/.env` to use another local address. The map only requests routes when both endpoints
-are inside Ormoc City; it does not fall back to an approximate route if the local service is
-unavailable.
+The map requests animated, road-following walking and driving routes from the local router in
+`Routing/`. Follow [Routing/README.md](./Routing/README.md) to build the Philippines-wide road
+graph and start the service on `http://localhost:5002`; port 5001 is used by the Bisita API. The
+Vite development server proxies `/routing` requests to the router. Set `VITE_ROUTING_API_URL` in
+`Frontend/.env` to use another local address. The map supports destinations across the Philippines
+and shows up to three route choices when available. It does not fall back to an approximate route
+if local road data is unavailable or disconnected.
 
 ## Frontend
 cd Frontend

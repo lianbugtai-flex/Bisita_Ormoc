@@ -1,8 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ormocBoundary, places } from "./ormocPlaces.js";
-import { normalizeOsrmRouteResponse, requestLocalRoute } from "./localRouting.js";
-import { interpolateRoutePosition, isWithinOrmoc } from "./routePreview.js";
+import {
+  normalizeOsrmRouteOptions,
+  normalizeOsrmRouteResponse,
+  requestLocalRoute,
+} from "./localRouting.js";
+import {
+  interpolateRoutePosition,
+  isWithinOrmoc,
+  isWithinPhilippines,
+} from "./routePreview.js";
 
 function isInsideBoundary(longitude, latitude) {
   let inside = false;
@@ -77,10 +85,10 @@ test("OSRM GeoJSON routes are converted to Leaflet coordinates and route metrics
   assert.deepEqual(route.instructions, ["Head north on Rizal Street", "Arrive at your destination"]);
 });
 
-test("OSRM routes reject geometry outside Ormoc City", () => {
+test("Philippines-wide route geometry may extend outside Ormoc City", () => {
   const plaza = places.find((place) => place.id === "ormoc-plaza");
   const [latitude, longitude] = plaza.coordinates;
-  assert.throws(() => normalizeOsrmRouteResponse(
+  const route = normalizeOsrmRouteResponse(
     {
       code: "Ok",
       routes: [{
@@ -94,7 +102,48 @@ test("OSRM routes reject geometry outside Ormoc City", () => {
     },
     plaza.coordinates,
     plaza
-  ), /leaves Ormoc City/);
+  );
+  assert.ok(route.coordinates.every(isWithinPhilippines));
+  assert.ok(!route.coordinates.every(isWithinOrmoc));
+});
+
+test("route normalization preserves multiple alternatives and rejects out-of-coverage geometry", () => {
+  const plaza = places.find((place) => place.id === "ormoc-plaza");
+  const [latitude, longitude] = plaza.coordinates;
+  const route = {
+    distance: 1250,
+    duration: 900,
+    geometry: {
+      type: "LineString",
+      coordinates: [[longitude, latitude], [124.6, 11.3]],
+    },
+  };
+  const alternatives = normalizeOsrmRouteOptions(
+    { code: "Ok", routes: [route, { ...route, distance: 1800, duration: 1200 }] },
+    plaza.coordinates,
+    plaza,
+    "driving"
+  );
+  assert.equal(alternatives.length, 2);
+  assert.equal(alternatives[1].distanceKm, 1.8);
+  assert.equal(alternatives[0].profile, "driving");
+  assert.ok(isWithinPhilippines([11, 124.6]));
+  assert.ok(!isWithinPhilippines([35, 139]));
+
+  assert.throws(
+    () => normalizeOsrmRouteResponse(
+      {
+        code: "Ok",
+        routes: [{
+          ...route,
+          geometry: { type: "LineString", coordinates: [[longitude, latitude], [139, 35]] },
+        }],
+      },
+      plaza.coordinates,
+      plaza
+    ),
+    /leaves the Philippines/
+  );
 });
 
 test("OSRM route errors and incomplete geometry are surfaced", () => {
@@ -109,16 +158,16 @@ test("OSRM route errors and incomplete geometry are surfaced", () => {
   );
 });
 
-test("walking requests use the local OSRM-compatible route endpoint", async () => {
+test("walking and driving requests use the local OSRM-compatible endpoints", async () => {
   const plaza = places.find((place) => place.id === "ormoc-plaza");
   const sabinResort = places.find((place) => place.id === "sabin-resort");
   const originalFetch = globalThis.fetch;
   const [originLat, originLon] = plaza.coordinates;
   const [destinationLat, destinationLon] = sabinResort.coordinates;
-  let requestUrl;
+  const requestUrls = [];
 
   globalThis.fetch = async (url) => {
-    requestUrl = url;
+    requestUrls.push(url);
     return {
       ok: true,
       json: async () => ({
@@ -136,13 +185,17 @@ test("walking requests use the local OSRM-compatible route endpoint", async () =
   };
 
   try {
-    await requestLocalRoute(plaza.coordinates, sabinResort);
+    await requestLocalRoute(plaza.coordinates, sabinResort, "walking");
+    await requestLocalRoute(plaza.coordinates, sabinResort, "driving");
   } finally {
     globalThis.fetch = originalFetch;
   }
 
-  assert.match(requestUrl, /^\/routing\/route\/v1\/walking\//);
-  assert.match(requestUrl, /\?overview=full&geometries=geojson&steps=true$/);
+  assert.deepEqual(requestUrls.map((url) => url.match(/^\/routing\/route\/v1\/(walking|driving)\//)?.[1]), [
+    "walking",
+    "driving",
+  ]);
+  assert.ok(requestUrls.every((url) => url.endsWith("?overview=full&geometries=geojson&steps=true")));
 });
 
 test("route animation interpolation clamps its final frame and rejects invalid paths", () => {

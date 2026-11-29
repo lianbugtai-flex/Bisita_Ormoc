@@ -6,6 +6,17 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BOUNDARY_SOURCE = ROOT / "Frontend" / "src" / "data" / "ormocPlaces.js"
+PHILIPPINES_BOUNDS = (116.0, 4.0, 127.5, 21.5)
+
+
+def is_within_philippines(latitude, longitude):
+    min_longitude, min_latitude, max_longitude, max_latitude = PHILIPPINES_BOUNDS
+    return (
+        math.isfinite(latitude)
+        and math.isfinite(longitude)
+        and min_latitude <= latitude <= max_latitude
+        and min_longitude <= longitude <= max_longitude
+    )
 
 
 def load_ormoc_boundary():

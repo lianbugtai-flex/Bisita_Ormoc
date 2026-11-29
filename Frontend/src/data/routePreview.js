@@ -1,5 +1,23 @@
 import { ormocBoundary } from "./ormocPlaces.js";
 
+export const philippinesBounds = {
+  minLatitude: 4,
+  maxLatitude: 21.5,
+  minLongitude: 116,
+  maxLongitude: 127.5,
+};
+
+export function isWithinPhilippines([latitude, longitude]) {
+  return (
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= philippinesBounds.minLatitude &&
+    latitude <= philippinesBounds.maxLatitude &&
+    longitude >= philippinesBounds.minLongitude &&
+    longitude <= philippinesBounds.maxLongitude
+  );
+}
+
 export function isWithinOrmoc([latitude, longitude]) {
   let inside = false;
   for (let i = 0, j = ormocBoundary.length - 1; i < ormocBoundary.length; j = i++) {

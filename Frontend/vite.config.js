@@ -31,6 +31,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss()],
     server: {
+      watch: { ignored: ["**/.tsupgrader/**"] },
       proxy: {
         "/api": { target: apiTarget, changeOrigin: true },
         "/routing": {

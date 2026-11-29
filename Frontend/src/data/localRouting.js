@@ -1,7 +1,7 @@
-import { isWithinOrmoc } from "./routePreview.js";
+import { isWithinPhilippines } from "./routePreview.js";
 
 const localRouteEndpoint = "/routing";
-const supportedProfiles = new Set(["walking", "cycling", "driving"]);
+const supportedProfiles = new Set(["walking", "driving"]);
 
 function isCoordinatePair(value) {
   return (
@@ -33,20 +33,14 @@ function describeStep(step) {
   return `Continue${road ? ` on ${road}` : ""}`;
 }
 
-export function normalizeOsrmRouteResponse(data, origin, destination, profile = "walking") {
+function normalizeOsrmRoute(route, origin, destination, profile) {
   if (!isCoordinatePair(origin) || !isCoordinatePair(destination?.coordinates)) {
     throw new Error("A valid starting point and destination are required.");
   }
-  if (!isWithinOrmoc(origin) || !isWithinOrmoc(destination.coordinates)) {
-    throw new Error("Routes are available only between locations inside Ormoc City.");
-  }
-  if (data?.code !== "Ok") {
-    throw new Error(
-      data?.message || `The local routing service returned ${data?.code || "an invalid response"}.`
-    );
+  if (!isWithinPhilippines(origin) || !isWithinPhilippines(destination.coordinates)) {
+    throw new Error("Both route endpoints must be inside the Philippines.");
   }
 
-  const route = data.routes?.[0];
   const geoJsonCoordinates = route?.geometry?.coordinates;
   if (
     !Array.isArray(geoJsonCoordinates) ||
@@ -57,8 +51,8 @@ export function normalizeOsrmRouteResponse(data, origin, destination, profile = 
   }
 
   const coordinates = geoJsonCoordinates.map(([longitude, latitude]) => [latitude, longitude]);
-  if (!coordinates.every(isWithinOrmoc)) {
-    throw new Error("The road route leaves Ormoc City and cannot be shown on this map.");
+  if (!coordinates.every(isWithinPhilippines)) {
+    throw new Error("The road route leaves the Philippines map coverage.");
   }
   if (
     !Number.isFinite(route.distance) ||
@@ -84,6 +78,24 @@ export function normalizeOsrmRouteResponse(data, origin, destination, profile = 
   };
 }
 
+export function normalizeOsrmRouteOptions(data, origin, destination, profile = "walking") {
+  if (data?.code !== "Ok") {
+    throw new Error(
+      data?.message || `The local routing service returned ${data?.code || "an invalid response"}.`
+    );
+  }
+  if (!Array.isArray(data.routes) || data.routes.length === 0) {
+    throw new Error("The local routing service did not return a valid road route.");
+  }
+  return data.routes.map((route) =>
+    normalizeOsrmRoute(route, origin, destination, profile)
+  );
+}
+
+export function normalizeOsrmRouteResponse(data, origin, destination, profile = "walking") {
+  return normalizeOsrmRouteOptions(data, origin, destination, profile)[0];
+}
+
 export async function requestLocalRoute(origin, destination, profile = "walking") {
   if (!supportedProfiles.has(profile)) {
     throw new Error(`Unsupported routing profile: ${profile}.`);
@@ -91,8 +103,8 @@ export async function requestLocalRoute(origin, destination, profile = "walking"
   if (!isCoordinatePair(origin) || !isCoordinatePair(destination?.coordinates)) {
     throw new Error("A valid starting point and destination are required.");
   }
-  if (!isWithinOrmoc(origin) || !isWithinOrmoc(destination.coordinates)) {
-    throw new Error("Routes are available only between locations inside Ormoc City.");
+  if (!isWithinPhilippines(origin) || !isWithinPhilippines(destination.coordinates)) {
+    throw new Error("Both route endpoints must be inside the Philippines.");
   }
 
   const coordinates = [origin, destination.coordinates]
@@ -102,7 +114,7 @@ export async function requestLocalRoute(origin, destination, profile = "walking"
     `${localRouteEndpoint}/route/v1/${profile}/${coordinates}` +
     "?overview=full&geometries=geojson&steps=true";
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  const timeoutId = setTimeout(() => controller.abort(), 180000);
 
   try {
     const response = await fetch(url, { signal: controller.signal });
@@ -118,13 +130,13 @@ export async function requestLocalRoute(origin, destination, profile = "walking"
           `The local routing service returned HTTP ${response.status}. Check that it is running.`
       );
     }
-    return normalizeOsrmRouteResponse(data, origin, destination, profile);
+    return normalizeOsrmRouteOptions(data, origin, destination, profile);
   } catch (error) {
     if (error.name === "AbortError") {
       throw new Error("The local routing service timed out. Check that it is running and try again.");
     }
     if (error instanceof TypeError) {
-      throw new Error("The local routing service is unavailable. Start it at http://localhost:5001 and try again.");
+      throw new Error("The local routing service is unavailable. Start it at http://localhost:5002 and try again.");
     }
     throw error;
   } finally {

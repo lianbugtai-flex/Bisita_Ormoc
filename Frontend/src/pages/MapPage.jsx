@@ -4,22 +4,27 @@ import "leaflet/dist/leaflet.css";
 import { ormocBoundary, places } from "../data/ormocPlaces.js";
 import {
   interpolateRoutePosition,
-  isWithinOrmoc,
+  isWithinPhilippines,
 } from "../data/routePreview.js";
 import { requestLocalRoute } from "../data/localRouting.js";
 
-const routingProfile = import.meta.env.VITE_ROUTING_PROFILE || "walking";
 const cityBounds = L.latLngBounds([10.8781395, 124.47717], [11.15655, 124.7897305]);
-const mapBounds = L.latLngBounds([10.82, 124.42], [11.22, 124.85]);
+const philippinesBounds = L.latLngBounds([4, 116], [21.5, 127.5]);
+const mapBounds = L.latLngBounds([3.8, 115.8], [21.7, 127.7]);
 const cityCenter = [11.0052622, 124.6090638];
 const boundaryLatLng = ormocBoundary.map(([longitude, latitude]) => [latitude, longitude]);
-const outerMask = [
-  [6, 119],
-  [16, 119],
-  [16, 130],
-  [6, 130],
-  [6, 119],
-];
+const initialRoutingProfile = ["walking", "driving"].includes(import.meta.env.VITE_ROUTING_PROFILE)
+  ? import.meta.env.VITE_ROUTING_PROFILE
+  : "walking";
+
+function formatDuration(minutes) {
+  if (minutes < 60) return `about ${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  if (hours < 24) return `about ${hours} hr ${remainingMinutes} min`;
+  const days = Math.floor(hours / 24);
+  return `about ${days} day${days === 1 ? "" : "s"} ${hours % 24} hr`;
+}
 
 function makeMarkerIcon() {
   return L.divIcon({
@@ -67,8 +72,11 @@ function OrmocMap({
   routePreview,
   animateRoute,
   choosingOrigin,
+  choosingDestination,
   hidePlaceChips,
   onChooseOrigin,
+  onChooseDestination,
+  onChooseDestinationMode,
   onAnimationComplete,
 }) {
   const containerRef = useRef(null);
@@ -77,11 +85,15 @@ function OrmocMap({
   const routeGroupRef = useRef(null);
   const markerRefs = useRef(new Map());
   const choosingOriginRef = useRef(choosingOrigin);
+  const choosingDestinationRef = useRef(choosingDestination);
   const chooseOriginRef = useRef(onChooseOrigin);
+  const chooseDestinationRef = useRef(onChooseDestination);
   const animationCompleteRef = useRef(onAnimationComplete);
   const [ready, setReady] = useState(false);
   choosingOriginRef.current = choosingOrigin;
+  choosingDestinationRef.current = choosingDestination;
   chooseOriginRef.current = onChooseOrigin;
+  chooseDestinationRef.current = onChooseDestination;
   animationCompleteRef.current = onAnimationComplete;
 
   useEffect(() => {
@@ -92,20 +104,12 @@ function OrmocMap({
       maxBounds: mapBounds,
       maxBoundsViscosity: 1,
       maxZoom: 18,
-      minZoom: 10,
+      minZoom: 5,
       zoomControl: false,
     });
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
       maxZoom: 19,
-    }).addTo(map);
-    L.polygon([outerMask, boundaryLatLng], {
-      color: "transparent",
-      fillColor: "#eaf1ed",
-      fillOpacity: 0.96,
-      fillRule: "evenodd",
-      interactive: false,
-      weight: 0,
     }).addTo(map);
     L.polygon(boundaryLatLng, {
       color: "#3d8fc2",
@@ -118,6 +122,8 @@ function OrmocMap({
     map.on("click", (event) => {
       if (choosingOriginRef.current) {
         chooseOriginRef.current([event.latlng.lat, event.latlng.lng]);
+      } else if (choosingDestinationRef.current) {
+        chooseDestinationRef.current([event.latlng.lat, event.latlng.lng]);
       }
     });
     map.fitBounds(cityBounds, { padding: [28, 28] });
@@ -178,6 +184,13 @@ function OrmocMap({
     if (!ready || !group) return;
     group.clearLayers();
     if (!routePreview) return;
+    const map = mapRef.current;
+    if (map) {
+      map.fitBounds(L.latLngBounds(routePreview.coordinates), {
+        maxZoom: 15,
+        padding: [70, 70],
+      });
+    }
 
     L.polyline(routePreview.coordinates, {
       className: "route-preview-shadow",
@@ -280,39 +293,53 @@ function OrmocMap({
 
   return (
     <div className="relative h-full min-h-[540px] overflow-hidden bg-[#eaf1ed]">
-      <div aria-label="Map of Ormoc City" className="absolute inset-0" ref={containerRef} role="application" />
+      <div aria-label="Map of the Philippines" className="absolute inset-0" ref={containerRef} role="application" />
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[400] flex justify-center px-4 pt-6 sm:pt-7">
-        <label className="pointer-events-auto flex w-full max-w-[560px] items-center gap-3 rounded-2xl border border-[#e3eaf1] bg-white px-5 py-3.5 text-[#4786b7] shadow-xl shadow-slate-900/10">
+        <div className="pointer-events-auto flex w-full max-w-[560px] items-center gap-3 rounded-2xl border border-[#e3eaf1] bg-white px-5 py-3.5 text-[#4786b7] shadow-xl shadow-slate-900/10">
           <span aria-hidden="true" className="text-xl">⌕</span>
           <input
-            aria-label="Find a place in Ormoc City"
+            aria-label="Find an Ormoc place"
             className="w-full bg-transparent text-base text-[#1f344b] outline-none placeholder:text-[#8fa0b4]"
             onChange={(event) => onSearchChange(event.target.value)}
-            placeholder="Where do you want to go?"
+            placeholder="Search Ormoc places or choose a destination"
             value={search}
           />
-        </label>
+          <button
+            aria-label="Choose destination on map"
+            className="shrink-0 rounded-lg bg-[#e8f2f9] px-3 py-2 text-xs font-bold text-[#0b579f] hover:bg-[#dcecf7]"
+            onClick={onChooseDestinationMode}
+            type="button"
+          >
+            Pin destination
+          </button>
+        </div>
       </div>
 
       {choosingOrigin && (
         <div className="absolute left-1/2 top-[92px] z-[400] -translate-x-1/2 rounded-xl bg-[#0b579f] px-4 py-2.5 text-center text-xs font-semibold text-white shadow-lg">
-          Click a point inside Ormoc City to set your starting location
+          Click anywhere in the Philippines to set your starting location
+        </div>
+      )}
+      {choosingDestination && (
+        <div className="absolute left-1/2 top-[92px] z-[400] -translate-x-1/2 rounded-xl bg-[#0b579f] px-4 py-2.5 text-center text-xs font-semibold text-white shadow-lg">
+          Click anywhere in the Philippines to choose your destination
         </div>
       )}
 
       <div className="absolute right-4 top-1/2 z-[400] -translate-y-1/2 overflow-hidden rounded-xl border border-[#dce5ed] bg-white shadow-lg">
         <button aria-label="Zoom in" className="grid size-11 place-items-center border-b border-[#e5ebf1] text-lg font-bold text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.zoomIn()} type="button">+</button>
         <button aria-label="Zoom out" className="grid size-11 place-items-center border-b border-[#e5ebf1] text-lg text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.zoomOut()} type="button">−</button>
+        <button aria-label="Show the Philippines" className="grid size-11 place-items-center border-b border-[#e5ebf1] text-xs font-bold text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.fitBounds(philippinesBounds, { padding: [28, 28] })} type="button">PH</button>
         <button aria-label="Show Ormoc City" className="grid size-11 place-items-center text-xl text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.fitBounds(cityBounds, { padding: [28, 28] })} type="button">◎</button>
       </div>
 
       <div className="absolute bottom-4 left-4 z-[400] rounded-lg bg-white/90 px-3 py-2 text-[11px] text-[#63768a] shadow-sm">
-        Map area is restricted to Ormoc City
+        Route coverage: Philippines
       </div>
 
       {visiblePlaces.length === 0 && (
         <div className="absolute left-1/2 top-1/2 z-[400] -translate-x-1/2 rounded-xl bg-white px-4 py-3 text-sm text-[#52677e] shadow-lg">
-          No matching Ormoc places found.
+          No matching Ormoc places found. Pin a destination anywhere in the Philippines.
         </div>
       )}
 
@@ -339,8 +366,12 @@ function OrmocMap({
 export default function MapPage({ search, setSearch }) {
   const [selectedPlace, setSelectedPlace] = useState(null);
   const [routePreview, setRoutePreview] = useState(null);
+  const [routeOptions, setRouteOptions] = useState([]);
+  const [selectedRouteIndex, setSelectedRouteIndex] = useState(0);
+  const [routingProfile, setRoutingProfile] = useState(initialRoutingProfile);
   const [animateRoute, setAnimateRoute] = useState(false);
   const [choosingOrigin, setChoosingOrigin] = useState(false);
+  const [choosingDestination, setChoosingDestination] = useState(false);
   const [routeLoading, setRouteLoading] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
   const [originLabel, setOriginLabel] = useState("");
@@ -356,34 +387,42 @@ export default function MapPage({ search, setSearch }) {
     routeRequestId.current += 1;
     setSelectedPlace(place);
     setRoutePreview(null);
+    setRouteOptions([]);
+    setSelectedRouteIndex(0);
     setAnimateRoute(false);
     setChoosingOrigin(false);
+    setChoosingDestination(false);
     setRouteLoading(false);
     setLocationLoading(false);
     setRouteError("");
   };
 
-  const previewFromOrigin = async (origin, label) => {
+  const previewFromOrigin = async (origin, label, profile = routingProfile) => {
     if (!selectedPlace) return;
     const requestId = ++routeRequestId.current;
-    if (!isWithinOrmoc(origin)) {
+    if (!isWithinPhilippines(origin)) {
       setRoutePreview(null);
+      setRouteOptions([]);
       setAnimateRoute(false);
       setRouteLoading(false);
-      setRouteError("The starting point must be inside Ormoc City. Choose a point on the map instead.");
+      setRouteError("The starting point must be inside the Philippines. Choose a point on the map instead.");
       setChoosingOrigin(true);
       return;
     }
 
     setRoutePreview(null);
+    setRouteOptions([]);
     setRouteError("");
     setAnimateRoute(false);
     setChoosingOrigin(false);
+    setChoosingDestination(false);
     setRouteLoading(true);
     try {
-      const route = await requestLocalRoute(origin, selectedPlace, routingProfile);
+      const options = await requestLocalRoute(origin, selectedPlace, profile);
       if (requestId !== routeRequestId.current) return;
-      setRoutePreview(route);
+      setRouteOptions(options);
+      setSelectedRouteIndex(0);
+      setRoutePreview(options[0]);
       setOriginLabel(label);
     } catch (error) {
       if (requestId !== routeRequestId.current) return;
@@ -428,6 +467,32 @@ export default function MapPage({ search, setSearch }) {
     previewFromOrigin(origin, "Selected map point");
   };
 
+  const chooseMapDestination = (coordinates) => {
+    if (!isWithinPhilippines(coordinates)) {
+      setRouteError("Choose a destination inside the Philippines.");
+      return;
+    }
+    selectPlace({
+      id: `map-destination-${Date.now()}`,
+      name: "Selected map destination",
+      category: "Map point",
+      coordinates,
+    });
+  };
+
+  const changeRoutingProfile = (profile) => {
+    setRoutingProfile(profile);
+    if (routePreview) {
+      previewFromOrigin(routePreview.origin, originLabel, profile);
+    }
+  };
+
+  const chooseRoute = (index) => {
+    setSelectedRouteIndex(index);
+    setRoutePreview(routeOptions[index]);
+    setAnimateRoute(false);
+  };
+
   const handleAnimationComplete = () => setAnimateRoute(false);
 
   return (
@@ -440,8 +505,15 @@ export default function MapPage({ search, setSearch }) {
         routePreview={routePreview}
         animateRoute={animateRoute}
         choosingOrigin={choosingOrigin}
-        hidePlaceChips={Boolean(selectedPlace) || choosingOrigin}
+        choosingDestination={choosingDestination}
+        hidePlaceChips={Boolean(selectedPlace) || choosingOrigin || choosingDestination}
         onChooseOrigin={chooseMapOrigin}
+        onChooseDestination={chooseMapDestination}
+        onChooseDestinationMode={() => {
+          setChoosingOrigin(false);
+          setChoosingDestination(true);
+          setRouteError("");
+        }}
         onAnimationComplete={handleAnimationComplete}
       />
       {selectedPlace && (
@@ -450,13 +522,15 @@ export default function MapPage({ search, setSearch }) {
             <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#e6f2fa] text-xl text-[#0b579f]">⌖</span>
             <div className="min-w-0 flex-1">
               <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#3383c1]">
-                {routePreview ? "Walking route" : "Route to"}
+                {routePreview ? `${routingProfile} route` : "Route to"}
               </p>
               <h2 className="mt-1 truncate text-sm font-bold text-[#173c5d]">{selectedPlace.name}</h2>
               <p className="mt-1 text-[11px] text-[#71839a]">
                 {routePreview
-                  ? `${originLabel} · ${routePreview.distanceKm.toFixed(1)} km · about ${routePreview.durationMinutes} min`
-                  : `${selectedPlace.category} · Ormoc City`}
+                  ? `${originLabel} · ${routePreview.distanceKm.toFixed(1)} km · ${formatDuration(routePreview.durationMinutes)}`
+                  : selectedPlace.category === "Map point"
+                    ? "Selected destination · Philippines"
+                    : `${selectedPlace.category} · Ormoc City`}
               </p>
             </div>
             <button
@@ -473,25 +547,81 @@ export default function MapPage({ search, setSearch }) {
             {routePreview?.instructions[0] ||
               (routeLoading
                 ? "Finding a road-following route…"
-                : "Road-following routes are provided by the local routing service.")}
+                : "Choose walking or driving. Local road data supports routes across the Philippines.")}
           </p>
           {routeError && <p className="mt-2 text-xs text-rose-700" role="alert">{routeError}</p>}
 
+          <div className="mt-3 flex gap-2">
+            {["walking", "driving"].map((profile) => (
+              <button
+                aria-pressed={routingProfile === profile}
+                className={`rounded-lg px-3 py-2 text-xs font-bold capitalize ${
+                  routingProfile === profile
+                    ? "bg-[#0b579f] text-white"
+                    : "border border-[#cbdbea] text-[#41617d] hover:bg-[#f2f7fb]"
+                }`}
+                disabled={routeLoading}
+                key={profile}
+                onClick={() => changeRoutingProfile(profile)}
+                type="button"
+              >
+                {profile}
+              </button>
+            ))}
+          </div>
+
+          {routeOptions.length > 1 && (
+            <div aria-label="Alternative routes" className="mt-3 flex flex-wrap gap-2" role="group">
+              {routeOptions.map((option, index) => (
+                <button
+                  aria-pressed={selectedRouteIndex === index}
+                  className={`rounded-lg border px-3 py-2 text-left text-[11px] ${
+                    selectedRouteIndex === index
+                      ? "border-[#2786c2] bg-[#edf7fc] text-[#164b77]"
+                      : "border-[#dce5ed] text-[#52677e] hover:bg-[#f7fafc]"
+                  }`}
+                  key={`${option.distanceKm}-${option.durationMinutes}-${index}`}
+                  onClick={() => chooseRoute(index)}
+                  type="button"
+                >
+                  <span className="block font-bold">Route {index + 1}{index === 0 ? " · Best" : ""}</span>
+                  <span>{option.distanceKm.toFixed(1)} km · {formatDuration(option.durationMinutes)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <button
-              className="text-xs font-semibold text-[#287cb8] hover:underline"
-              onClick={() => {
-                routeRequestId.current += 1;
-                setLocationLoading(false);
-                setRouteLoading(false);
-                setRouteError("");
-                setChoosingOrigin((current) => !current);
-                setAnimateRoute(false);
-              }}
-              type="button"
-            >
-              {choosingOrigin ? "Cancel map selection" : "Choose start on map"}
-            </button>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              <button
+                className="text-xs font-semibold text-[#287cb8] hover:underline"
+                onClick={() => {
+                  routeRequestId.current += 1;
+                  setLocationLoading(false);
+                  setRouteLoading(false);
+                  setRouteError("");
+                  setChoosingDestination(false);
+                  setChoosingOrigin((current) => !current);
+                  setAnimateRoute(false);
+                }}
+                type="button"
+              >
+                {choosingOrigin ? "Cancel map selection" : "Choose start on map"}
+              </button>
+              <button
+                className="text-xs font-semibold text-[#287cb8] hover:underline"
+                onClick={() => {
+                  routeRequestId.current += 1;
+                  setRouteLoading(false);
+                  setRouteError("");
+                  setChoosingOrigin(false);
+                  setChoosingDestination((current) => !current);
+                }}
+                type="button"
+              >
+                {choosingDestination ? "Cancel destination selection" : "Choose destination on map"}
+              </button>
+            </div>
             <div className="flex gap-2">
               {!routePreview && (
                 <button
