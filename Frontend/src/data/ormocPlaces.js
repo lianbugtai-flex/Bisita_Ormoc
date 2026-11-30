@@ -4,7 +4,7 @@ export const places = [
     name: "Lake Danao",
     category: "Tourist Spots",
     rating: 4.8,
-    image: "https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&w=1200&q=85",
+    image: "/images/lake-danao.jpg",
     description: "A peaceful highland lake surrounded by the green landscapes of Ormoc City.",
     coordinates: [11.143, 124.69],
   },

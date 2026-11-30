@@ -15,7 +15,7 @@ export default function SplitLayout({ children }) {
     }, 8000);
 
     return () => window.clearInterval(intervalId);
-  }, []);
+  }, [activeSlideIndex]);
 
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
@@ -28,13 +28,13 @@ export default function SplitLayout({ children }) {
             src={slide.image}
             alt=""
             aria-hidden="true"
-            className={`absolute inset-0 -z-10 h-full w-full object-cover transition-opacity duration-1000 ${
+            className={`absolute inset-0 z-0 h-full w-full object-cover transition-opacity duration-1000 ${
               index === activeSlideIndex ? "opacity-100" : "opacity-0"
             }`}
           />
         ))}
-        <div className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-t from-[#08345f]/90 via-[#08519c]/35 to-[#08519c]/5" />
-        <div className="flex w-full max-w-md items-end justify-between gap-5 text-white">
+        <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-[#08345f]/90 via-[#08519c]/35 to-[#08519c]/5" />
+        <div className="relative z-20 flex w-full max-w-md items-end justify-between gap-5 text-white">
           <div>
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/85">
               Explore {activeSlide.name}
