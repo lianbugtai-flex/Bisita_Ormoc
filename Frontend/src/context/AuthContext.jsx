@@ -9,7 +9,13 @@ async function request(path, options = {}) {
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || "Something went wrong.");
+  if (!res.ok) {
+    const error = new Error(
+      data.message || `The server returned HTTP ${res.status}. Check that the backend is running and up to date.`
+    );
+    error.code = data.code;
+    throw error;
+  }
   return data;
 }
 
@@ -35,8 +41,14 @@ export function AuthProvider({ children }) {
   const login = async (identifier, password) =>
     finish(await request("/login", { method: "POST", body: JSON.stringify({ identifier, password }) }));
 
-  const register = async (email, username, password) =>
-    finish(await request("/register", { method: "POST", body: JSON.stringify({ email, username, password }) }));
+  const register = (email, username, password) =>
+    request("/register", { method: "POST", body: JSON.stringify({ email, username, password }) });
+
+  const verifyEmail = (token) =>
+    request("/verify-email", { method: "POST", body: JSON.stringify({ token }) });
+
+  const resendVerificationEmail = (email) =>
+    request("/resend-verification", { method: "POST", body: JSON.stringify({ email }) });
 
   const authenticatedRequest = (path, options = {}) =>
     request(path, {
@@ -91,6 +103,8 @@ export function AuthProvider({ children }) {
         loading,
         login,
         register,
+        verifyEmail,
+        resendVerificationEmail,
         updateProfile,
         changePassword,
         savePlace,

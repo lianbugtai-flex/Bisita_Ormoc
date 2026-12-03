@@ -11,17 +11,23 @@ export default function SignIn() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [verificationRequired, setVerificationRequired] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+    setVerificationRequired(false);
     setBusy(true);
     try {
       const user = await login(identifier, password);
       navigate(user.role === "admin" ? "/admin/users" : "/home/map");
     } catch (err) {
-      setError(err.message);
+      if (err.code === "EMAIL_NOT_VERIFIED") {
+        setVerificationRequired(true);
+      } else {
+        setError(err.message);
+      }
     } finally {
       setBusy(false);
     }
@@ -69,6 +75,14 @@ export default function SignIn() {
           </span>
         </label>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+        {verificationRequired && (
+          <p role="alert" className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            Verify your Gmail before signing in.{" "}
+            <Link to="/verify-email" className="font-semibold underline">
+              Resend verification email
+            </Link>
+          </p>
+        )}
         <button disabled={busy} className="w-full rounded-xl bg-deep-sea px-5 py-3 font-semibold text-white transition hover:bg-ocean disabled:opacity-60">
           {busy ? "Signing in…" : "Sign in"}
         </button>

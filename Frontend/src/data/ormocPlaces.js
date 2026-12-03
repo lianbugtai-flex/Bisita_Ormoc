@@ -33,7 +33,7 @@ export const places = [
     rating: 4.6,
     image: "https://images.unsplash.com/photo-1518837695005-2083093ee35b?auto=format&fit=crop&w=1200&q=85",
     description: "A waterfront promenade in the heart of Ormoc, ideal for a relaxed stroll.",
-    coordinates: [11.005, 124.608],
+    coordinates: [11.0043, 124.60797],
   },
   {
     id: "ormoc-plaza",

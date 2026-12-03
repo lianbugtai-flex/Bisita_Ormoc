@@ -3,6 +3,12 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 import auth from "../middleware/auth.js";
+import {
+  canResendVerificationEmail,
+  createEmailVerificationToken,
+  hashEmailVerificationToken,
+  sendEmailVerification,
+} from "../services/emailVerification.js";
 
 const router = Router();
 const sign = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: "7d" });
@@ -15,6 +21,18 @@ const publicUser = (u) => ({
   savedPlaces: u.savedPlaces || [],
 });
 const validEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const emailDeliveryFailed = (res, error, accountCreated = false) => {
+  const configMissing = error.code === "EMAIL_SMTP_CONFIGURATION_MISSING";
+  const message = configMissing
+    ? `Gmail SMTP is not configured. Add SMTP_HOST, SMTP_PORT, SMTP_USER, and SMTP_PASSWORD to Backend/.env, then restart the backend and resend the verification email.`
+    : accountCreated
+      ? "Your account was created, but the verification email could not be sent. Check the Gmail SMTP settings and try again."
+      : "The verification email could not be sent. Check the Gmail SMTP settings and try again.";
+  return res.status(503).json({
+    code: "EMAIL_DELIVERY_FAILED",
+    message,
+  });
+};
 
 router.post("/register", async (req, res) => {
   try {
@@ -23,6 +41,8 @@ router.post("/register", async (req, res) => {
     const { password } = req.body;
     if (!email || !username || !password)
       return res.status(400).json({ message: "Enter your Gmail, username, and password." });
+    if (!validEmail(email))
+      return res.status(400).json({ message: "Enter a valid email address." });
     if (password.length < 6)
       return res.status(400).json({ message: "Password must be at least 6 characters." });
 
@@ -32,11 +52,111 @@ router.post("/register", async (req, res) => {
     if (exists)
       return res.status(409).json({ message: "That Gmail or username is already taken." });
 
+    const verification = createEmailVerificationToken();
     const hashed = await bcrypt.hash(password, 10);
-    const user = await User.create({ email, username, password: hashed });
-    res.status(201).json({ token: sign(user._id), user: publicUser(user) });
-  } catch {
-    res.status(500).json({ message: "Something went wrong. Please try again." });
+    const user = await User.create({
+      email,
+      username,
+      password: hashed,
+      emailVerified: false,
+      emailVerificationTokenHash: verification.tokenHash,
+      emailVerificationExpiresAt: verification.expiresAt,
+    });
+
+    try {
+      await sendEmailVerification(user.email, verification.token);
+    } catch (error) {
+      console.error("Verification email delivery failed:", error.message);
+      return emailDeliveryFailed(res, error, true);
+    }
+
+    user.emailVerificationSentAt = new Date();
+    await user.save();
+    return res.status(201).json({
+      message: "Account created. Check your Gmail and verify your address before signing in.",
+    });
+  } catch (error) {
+    console.error("Account registration failed:", error.message);
+    if (error.code === 11000)
+      return res.status(409).json({ message: "That Gmail or username is already taken." });
+    return res.status(500).json({ message: "Something went wrong. Please try again." });
+  }
+});
+
+router.post("/verify-email", async (req, res) => {
+  try {
+    const { token } = req.body;
+    if (typeof token !== "string" || !/^[a-f0-9]{64}$/i.test(token))
+      return res.status(400).json({
+        code: "VERIFICATION_LINK_INVALID",
+        message: "This verification link is invalid or expired. Request a new one.",
+      });
+
+    const user = await User.findOne({
+      emailVerificationTokenHash: hashEmailVerificationToken(token),
+      emailVerificationExpiresAt: { $gt: new Date() },
+      emailVerified: false,
+    }).select("+emailVerificationTokenHash +emailVerificationExpiresAt");
+    if (!user)
+      return res.status(400).json({
+        code: "VERIFICATION_LINK_INVALID",
+        message: "This verification link is invalid or expired. Request a new one.",
+      });
+
+    user.emailVerified = true;
+    user.emailVerificationTokenHash = undefined;
+    user.emailVerificationExpiresAt = undefined;
+    user.emailVerificationSentAt = undefined;
+    await user.save();
+    return res.json({ message: "Gmail verified. You can now sign in." });
+  } catch (error) {
+    console.error("Email verification failed:", error.message);
+    return res.status(500).json({ message: "Unable to verify this email. Please try again." });
+  }
+});
+
+router.post("/resend-verification", async (req, res) => {
+  try {
+    const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
+    if (!validEmail(email))
+      return res.status(400).json({ message: "Enter a valid email address." });
+
+    const user = await User.findOne({ email }).select(
+      "+emailVerificationTokenHash +emailVerificationExpiresAt +emailVerificationSentAt"
+    );
+    if (!user || user.emailVerified)
+      return res.json({
+        message:
+          "If this account needs verification, check your inbox. You can request another email after 60 seconds.",
+      });
+    if (!canResendVerificationEmail(user.emailVerificationSentAt))
+      return res.json({
+        message:
+          "If this account needs verification, check your inbox. You can request another email after 60 seconds.",
+      });
+
+    const verification = createEmailVerificationToken();
+    user.emailVerificationTokenHash = verification.tokenHash;
+    user.emailVerificationExpiresAt = verification.expiresAt;
+    user.emailVerificationSentAt = new Date();
+    await user.save();
+
+    try {
+      await sendEmailVerification(user.email, verification.token);
+    } catch (error) {
+      user.emailVerificationSentAt = undefined;
+      await user.save();
+      console.error("Verification email resend failed:", error.message);
+      return emailDeliveryFailed(res, error);
+    }
+
+    return res.json({
+      message:
+        "If this account needs verification, check your inbox. You can request another email after 60 seconds.",
+    });
+  } catch (error) {
+    console.error("Verification email resend failed:", error.message);
+    return res.status(500).json({ message: "Unable to resend the verification email." });
   }
 });
 
@@ -56,6 +176,11 @@ router.post("/login", async (req, res) => {
       return res.status(401).json({ message: "Wrong Gmail/username or password." });
     if (user.status !== "active")
       return res.status(403).json({ message: "This account has been deactivated." });
+    if (!user.emailVerified)
+      return res.status(403).json({
+        code: "EMAIL_NOT_VERIFIED",
+        message: "Verify your Gmail before signing in.",
+      });
 
     res.json({ token: sign(user._id), user: publicUser(user) });
   } catch {

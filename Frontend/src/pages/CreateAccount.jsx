@@ -18,9 +18,15 @@ export default function CreateAccount() {
     setBusy(true);
     try {
       await register(form.email, form.username, form.password);
-      navigate("/home");
+      navigate("/verify-email", { state: { email: form.email.trim() } });
     } catch (err) {
-      setError(err.message);
+      if (err.code === "EMAIL_DELIVERY_FAILED") {
+        navigate("/verify-email", {
+          state: { email: form.email.trim(), deliveryError: err.message },
+        });
+      } else {
+        setError(err.message);
+      }
     } finally {
       setBusy(false);
     }

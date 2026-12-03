@@ -3,6 +3,7 @@ import { useAuth } from "./context/AuthContext.jsx";
 import Welcome from "./pages/Welcome.jsx";
 import SignIn from "./pages/SignIn.jsx";
 import CreateAccount from "./pages/CreateAccount.jsx";
+import VerifyEmail from "./pages/VerifyEmail.jsx";
 import UserPages from "./pages/UserPages.jsx";
 import AdminDashboard from "./pages/AdminDashboard.jsx";
 
@@ -26,6 +27,7 @@ export default function App() {
       <Route path="/" element={<Welcome />} />
       <Route path="/signin" element={<SignIn />} />
       <Route path="/create-account" element={<CreateAccount />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/home/*" element={<UserOnly><UserPages /></UserOnly>} />
       <Route path="/admin/*" element={<AdminOnly><AdminDashboard /></AdminOnly>} />
       <Route path="*" element={<Navigate to="/" replace />} />

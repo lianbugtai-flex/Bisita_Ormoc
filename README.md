@@ -11,6 +11,13 @@ and `ADMIN_PASSWORD` are set. Existing super-admin accounts are migrated to the 
 Admins can manage user account status; Notifications, Support inbox, and Photo approval are
 presentational sections for now.
 
+New accounts must verify their email before signing in. To send verification messages with Gmail,
+copy `Backend/.env.example` to `Backend/.env` if one does not exist; otherwise add the `SMTP_*`
+settings from that example to the existing file. Enable 2-Step Verification on the sender Gmail
+account and create a Google App Password for `SMTP_PASSWORD`; do not use your normal Gmail password.
+Keep these settings private, never commit `.env`, and restart the backend after configuring them.
+Verification links expire after 24 hours.
+
 The map requests animated, road-following walking and driving routes from the local router in
 `Routing/`. Follow [Routing/README.md](./Routing/README.md) to build the Philippines-wide road
 graph and start the service on `http://localhost:5002`; port 5001 is used by the Bisita API. The
