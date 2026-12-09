@@ -86,3 +86,40 @@ export function interpolateRoutePosition(coordinates, progress) {
   }
   return coordinates[coordinates.length - 1];
 }
+
+export function getRouteBearing(coordinates, progress) {
+  if (
+    !Array.isArray(coordinates) ||
+    coordinates.length < 2 ||
+    !Number.isFinite(progress) ||
+    !coordinates.every(
+      (point) =>
+        Array.isArray(point) &&
+        Number.isFinite(point[0]) &&
+        Number.isFinite(point[1])
+    )
+  ) {
+    return 0;
+  }
+
+  const clampedProgress = Math.max(0, Math.min(progress, 1));
+  const sampleProgress = 0.001;
+  const fromProgress =
+    clampedProgress === 1 ? Math.max(0, 1 - sampleProgress) : clampedProgress;
+  const toProgress =
+    clampedProgress === 1 ? 1 : Math.min(1, clampedProgress + sampleProgress);
+  const from = interpolateRoutePosition(coordinates, fromProgress);
+  const to = interpolateRoutePosition(coordinates, toProgress);
+  if (!from || !to) return 0;
+
+  const radians = Math.PI / 180;
+  const firstLatitude = from[0] * radians;
+  const secondLatitude = to[0] * radians;
+  const longitudeDelta = (to[1] - from[1]) * radians;
+  const y = Math.sin(longitudeDelta) * Math.cos(secondLatitude);
+  const x =
+    Math.cos(firstLatitude) * Math.sin(secondLatitude) -
+    Math.sin(firstLatitude) * Math.cos(secondLatitude) * Math.cos(longitudeDelta);
+  if (Math.hypot(x, y) < Number.EPSILON) return 0;
+  return (Math.atan2(y, x) / radians + 360) % 360;
+}

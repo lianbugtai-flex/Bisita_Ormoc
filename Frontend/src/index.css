@@ -58,6 +58,29 @@ body {
   box-shadow: 0 3px 12px rgb(22 61 96 / 32%);
 }
 
+.route-simulation-marker {
+  border: 0;
+  background: transparent;
+}
+
+.route-simulation-arrow {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #07599f;
+  box-shadow: 0 4px 14px rgb(8 50 86 / 36%);
+  transition: transform 80ms linear;
+}
+
+.route-simulation-arrow svg {
+  width: 23px;
+  height: 23px;
+  fill: white;
+}
+
 .leaflet-popup-content-wrapper {
   border-radius: 12px;
   font-family: var(--font-sans);

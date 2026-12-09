@@ -7,6 +7,7 @@ import {
   requestLocalRoute,
 } from "./localRouting.js";
 import {
+  getRouteBearing,
   interpolateRoutePosition,
   isWithinOrmoc,
   isWithinPhilippines,
@@ -210,4 +211,13 @@ test("route animation interpolation clamps its final frame and rejects invalid p
 test("route animation advances by distance across uneven route geometry", () => {
   const coordinates = [[0, 0], [0, 0.2], [0.8, 0.2]];
   assert.deepEqual(interpolateRoutePosition(coordinates, 0.5), [0.3, 0.2]);
+});
+
+test("route simulation heading follows the route direction, including its endpoint", () => {
+  const eastbound = [[0, 0], [0, 1]];
+  const northbound = [[0, 0], [1, 0]];
+  assert.ok(Math.abs(getRouteBearing(eastbound, 0) - 90) < 0.01);
+  assert.ok(Math.abs(getRouteBearing(northbound, 0) - 0) < 0.01);
+  assert.ok(Math.abs(getRouteBearing(eastbound, 1) - 90) < 0.01);
+  assert.equal(getRouteBearing([[0, 0]], 0.5), 0);
 });

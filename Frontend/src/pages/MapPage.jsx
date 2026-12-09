@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { ormocBoundary, places } from "../data/ormocPlaces.js";
 import {
+  getRouteBearing,
   interpolateRoutePosition,
   isWithinPhilippines,
 } from "../data/routePreview.js";
@@ -42,6 +44,15 @@ function makeClusterIcon(count) {
     html: `<span>${count}</span>`,
     iconSize: [42, 42],
     iconAnchor: [21, 21],
+  });
+}
+
+function makeRouteSimulationIcon() {
+  return L.divIcon({
+    className: "route-simulation-marker",
+    html: '<span class="route-simulation-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 22 22 12 17 2 22Z"/></svg></span>',
+    iconAnchor: [21, 21],
+    iconSize: [42, 42],
   });
 }
 
@@ -186,9 +197,8 @@ function OrmocMap({
     if (!routePreview) return;
     const map = mapRef.current;
     if (map) {
-      map.fitBounds(L.latLngBounds(routePreview.coordinates), {
-        maxZoom: 15,
-        padding: [70, 70],
+      map.flyTo(routePreview.origin, Math.min(18, Math.max(17, map.getZoom())), {
+        duration: 0.8,
       });
     }
 
@@ -248,15 +258,19 @@ function OrmocMap({
       return undefined;
     }
 
-    const movingMarker = L.circleMarker(routePreview.origin, {
-      color: "white",
-      fillColor: "#07599f",
-      fillOpacity: 1,
-      radius: 7,
-      weight: 3,
+    map.flyTo(routePreview.origin, Math.min(18, Math.max(17, map.getZoom())), {
+      duration: 0.8,
+    });
+    const movingMarker = L.marker(routePreview.origin, {
+      icon: makeRouteSimulationIcon(),
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 1000,
     }).addTo(group);
+    const arrow = movingMarker.getElement()?.querySelector(".route-simulation-arrow");
     const startedAt = performance.now();
     const duration = 7000;
+    let lastCameraUpdate = startedAt;
     let frameId;
     const animate = (now) => {
       const timestamp = Number.isFinite(now) ? now : performance.now();
@@ -268,6 +282,16 @@ function OrmocMap({
         return;
       }
       movingMarker.setLatLng(position);
+      if (arrow) {
+        arrow.style.transform = `rotate(${getRouteBearing(coordinates, progress)}deg)`;
+      }
+      if (
+        timestamp - startedAt >= 850 &&
+        (timestamp - lastCameraUpdate >= 80 || progress >= 1)
+      ) {
+        map.panTo(position, { animate: false });
+        lastCameraUpdate = timestamp;
+      }
       if (progress < 1) {
         frameId = requestAnimationFrame(animate);
       } else {
@@ -364,6 +388,8 @@ function OrmocMap({
 }
 
 export default function MapPage({ search, setSearch }) {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [selectedPlace, setSelectedPlace] = useState(null);
   const [routePreview, setRoutePreview] = useState(null);
   const [routeOptions, setRouteOptions] = useState([]);
@@ -374,9 +400,11 @@ export default function MapPage({ search, setSearch }) {
   const [choosingDestination, setChoosingDestination] = useState(false);
   const [routeLoading, setRouteLoading] = useState(false);
   const [locationLoading, setLocationLoading] = useState(false);
+  const [routeOptionsExpanded, setRouteOptionsExpanded] = useState(false);
   const [originLabel, setOriginLabel] = useState("");
   const [routeError, setRouteError] = useState("");
   const routeRequestId = useRef(0);
+  const plannedLocationKey = useRef("");
 
   const visiblePlaces = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -386,6 +414,7 @@ export default function MapPage({ search, setSearch }) {
   const selectPlace = (place) => {
     routeRequestId.current += 1;
     setSelectedPlace(place);
+    setRouteOptionsExpanded(false);
     setRoutePreview(null);
     setRouteOptions([]);
     setSelectedRouteIndex(0);
@@ -397,8 +426,13 @@ export default function MapPage({ search, setSearch }) {
     setRouteError("");
   };
 
-  const previewFromOrigin = async (origin, label, profile = routingProfile) => {
-    if (!selectedPlace) return;
+  const previewFromOrigin = async (
+    origin,
+    label,
+    profile = routingProfile,
+    destination = selectedPlace
+  ) => {
+    if (!destination) return;
     const requestId = ++routeRequestId.current;
     if (!isWithinPhilippines(origin)) {
       setRoutePreview(null);
@@ -418,7 +452,7 @@ export default function MapPage({ search, setSearch }) {
     setChoosingDestination(false);
     setRouteLoading(true);
     try {
-      const options = await requestLocalRoute(origin, selectedPlace, profile);
+      const options = await requestLocalRoute(origin, destination, profile);
       if (requestId !== routeRequestId.current) return;
       setRouteOptions(options);
       setSelectedRouteIndex(0);
@@ -433,7 +467,7 @@ export default function MapPage({ search, setSearch }) {
     }
   };
 
-  const requestRoutePreview = () => {
+  const requestRoutePreview = (destination = selectedPlace) => {
     const requestId = ++routeRequestId.current;
     setRouteError("");
     setAnimateRoute(false);
@@ -448,7 +482,7 @@ export default function MapPage({ search, setSearch }) {
       ({ coords }) => {
         if (requestId !== routeRequestId.current) return;
         setLocationLoading(false);
-        previewFromOrigin([coords.latitude, coords.longitude], "Your location");
+        previewFromOrigin([coords.latitude, coords.longitude], "Your location", routingProfile, destination);
       },
       (error) => {
         if (requestId !== routeRequestId.current) return;
@@ -466,6 +500,22 @@ export default function MapPage({ search, setSearch }) {
   const chooseMapOrigin = (origin) => {
     previewFromOrigin(origin, "Selected map point");
   };
+
+  useEffect(() => {
+    const destinationId = location.state?.planDestinationId;
+    if (!destinationId || plannedLocationKey.current === location.key) return;
+    plannedLocationKey.current = location.key;
+
+    const destination = places.find((place) => place.id === destinationId);
+    navigate(location.pathname, { replace: true, state: null });
+    if (!destination) {
+      setRouteError("The selected destination is unavailable.");
+      return;
+    }
+
+    selectPlace(destination);
+    requestRoutePreview(destination);
+  }, [location.key]);
 
   const chooseMapDestination = (coordinates) => {
     if (!isWithinPhilippines(coordinates)) {
@@ -517,15 +567,15 @@ export default function MapPage({ search, setSearch }) {
         onAnimationComplete={handleAnimationComplete}
       />
       {selectedPlace && (
-        <section className="absolute bottom-4 left-4 right-16 z-[450] rounded-2xl border border-[#dce6f0] bg-white p-4 shadow-xl sm:left-auto sm:w-[min(540px,calc(100%-20rem))] sm:p-5">
-          <div className="flex items-start gap-3">
-            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#e6f2fa] text-xl text-[#0b579f]">⌖</span>
+        <section className="absolute bottom-3 left-3 right-3 z-[450] max-h-[min(42vh,320px)] overflow-y-auto overscroll-contain rounded-2xl border border-[#dce6f0] bg-white px-4 py-3 shadow-xl sm:bottom-4 sm:left-auto sm:right-16 sm:max-h-none sm:w-[min(540px,calc(100%-20rem))] sm:overflow-visible sm:p-5">
+          <div className="mx-1 flex items-start gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#e6f2fa] text-lg text-[#0b579f] sm:size-11 sm:text-xl">⌖</span>
             <div className="min-w-0 flex-1">
               <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#3383c1]">
                 {routePreview ? `${routingProfile} route` : "Route to"}
               </p>
-              <h2 className="mt-1 truncate text-sm font-bold text-[#173c5d]">{selectedPlace.name}</h2>
-              <p className="mt-1 text-[11px] text-[#71839a]">
+              <h2 className="mt-0.5 truncate text-sm font-bold text-[#173c5d]">{selectedPlace.name}</h2>
+              <p className="mt-0.5 truncate text-[10px] text-[#71839a] sm:text-[11px]">
                 {routePreview
                   ? `${originLabel} · ${routePreview.distanceKm.toFixed(1)} km · ${formatDuration(routePreview.durationMinutes)}`
                   : selectedPlace.category === "Map point"
@@ -535,7 +585,7 @@ export default function MapPage({ search, setSearch }) {
             </div>
             <button
               aria-label="Close route destination"
-              className="rounded-lg px-2 py-1 text-lg text-[#71839a] hover:bg-[#f2f6fa]"
+              className="grid size-9 shrink-0 place-items-center rounded-lg text-lg text-[#71839a] hover:bg-[#f2f6fa]"
               onClick={() => selectPlace(null)}
               type="button"
             >
@@ -543,7 +593,7 @@ export default function MapPage({ search, setSearch }) {
             </button>
           </div>
 
-          <p className="mt-2 text-[10px] leading-4 text-[#71839a]">
+          <p className={`mt-2 text-[10px] leading-4 text-[#71839a] ${routeOptionsExpanded ? "block" : "hidden"} sm:block`}>
             {routePreview?.instructions[0] ||
               (routeLoading
                 ? "Finding a road-following route…"
@@ -551,48 +601,48 @@ export default function MapPage({ search, setSearch }) {
           </p>
           {routeError && <p className="mt-2 text-xs text-rose-700" role="alert">{routeError}</p>}
 
-          <div className="mt-3 flex gap-2">
-            {["walking", "driving"].map((profile) => (
-              <button
-                aria-pressed={routingProfile === profile}
-                className={`rounded-lg px-3 py-2 text-xs font-bold capitalize ${
-                  routingProfile === profile
-                    ? "bg-[#0b579f] text-white"
-                    : "border border-[#cbdbea] text-[#41617d] hover:bg-[#f2f7fb]"
-                }`}
-                disabled={routeLoading}
-                key={profile}
-                onClick={() => changeRoutingProfile(profile)}
-                type="button"
-              >
-                {profile}
-              </button>
-            ))}
-          </div>
-
-          {routeOptions.length > 1 && (
-            <div aria-label="Alternative routes" className="mt-3 flex flex-wrap gap-2" role="group">
-              {routeOptions.map((option, index) => (
+          <div className={`${routeOptionsExpanded ? "block" : "hidden"} sm:block`}>
+            <div className="mt-3 flex gap-2">
+              {["walking", "driving"].map((profile) => (
                 <button
-                  aria-pressed={selectedRouteIndex === index}
-                  className={`rounded-lg border px-3 py-2 text-left text-[11px] ${
-                    selectedRouteIndex === index
-                      ? "border-[#2786c2] bg-[#edf7fc] text-[#164b77]"
-                      : "border-[#dce5ed] text-[#52677e] hover:bg-[#f7fafc]"
+                  aria-pressed={routingProfile === profile}
+                  className={`rounded-lg px-3 py-2 text-xs font-bold capitalize ${
+                    routingProfile === profile
+                      ? "bg-[#0b579f] text-white"
+                      : "border border-[#cbdbea] text-[#41617d] hover:bg-[#f2f7fb]"
                   }`}
-                  key={`${option.distanceKm}-${option.durationMinutes}-${index}`}
-                  onClick={() => chooseRoute(index)}
+                  disabled={routeLoading}
+                  key={profile}
+                  onClick={() => changeRoutingProfile(profile)}
                   type="button"
                 >
-                  <span className="block font-bold">Route {index + 1}{index === 0 ? " · Best" : ""}</span>
-                  <span>{option.distanceKm.toFixed(1)} km · {formatDuration(option.durationMinutes)}</span>
+                  {profile}
                 </button>
               ))}
             </div>
-          )}
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {routeOptions.length > 1 && (
+              <div aria-label="Alternative routes" className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group">
+                {routeOptions.map((option, index) => (
+                  <button
+                    aria-pressed={selectedRouteIndex === index}
+                    className={`min-w-0 rounded-lg border px-2.5 py-2 text-left text-[10px] sm:px-3 sm:text-[11px] ${
+                      selectedRouteIndex === index
+                        ? "border-[#2786c2] bg-[#edf7fc] text-[#164b77]"
+                        : "border-[#dce5ed] text-[#52677e] hover:bg-[#f7fafc]"
+                    }`}
+                    key={`${option.distanceKm}-${option.durationMinutes}-${index}`}
+                    onClick={() => chooseRoute(index)}
+                    type="button"
+                  >
+                    <span className="block truncate font-bold">Route {index + 1}{index === 0 ? " · Best" : ""}</span>
+                    <span className="block truncate">{option.distanceKm.toFixed(1)} km · {formatDuration(option.durationMinutes)}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2">
               <button
                 className="text-xs font-semibold text-[#287cb8] hover:underline"
                 onClick={() => {
@@ -606,7 +656,12 @@ export default function MapPage({ search, setSearch }) {
                 }}
                 type="button"
               >
-                {choosingOrigin ? "Cancel map selection" : "Choose start on map"}
+                {choosingOrigin ? "Cancel map selection" : (
+                  <>
+                    <span className="sm:hidden">Choose start</span>
+                    <span className="hidden sm:inline">Choose start on map</span>
+                  </>
+                )}
               </button>
               <button
                 className="text-xs font-semibold text-[#287cb8] hover:underline"
@@ -619,15 +674,31 @@ export default function MapPage({ search, setSearch }) {
                 }}
                 type="button"
               >
-                {choosingDestination ? "Cancel destination selection" : "Choose destination on map"}
+                {choosingDestination ? "Cancel destination selection" : (
+                  <>
+                    <span className="sm:hidden">Choose destination</span>
+                    <span className="hidden sm:inline">Choose destination on map</span>
+                  </>
+                )}
               </button>
             </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-end">
+            <button
+              aria-expanded={routeOptionsExpanded}
+              className="rounded-lg px-2 py-2 text-[13px] font-semibold text-[#287cb8] hover:bg-[#f2f7fb] sm:hidden"
+              onClick={() => setRouteOptionsExpanded((expanded) => !expanded)}
+              type="button"
+            >
+              {routeOptionsExpanded ? "Hide options" : "Route options"}
+            </button>
             <div className="flex gap-2">
               {!routePreview && (
                 <button
-                  className="rounded-lg border border-[#cbdbea] px-3 py-2 text-xs font-bold text-[#0b579f] hover:bg-[#f2f7fb]"
+                  className="rounded-lg border border-[#cbdbea] px-4 py-2.5 text-[13px] font-bold text-[#0b579f] hover:bg-[#f2f7fb]"
                   disabled={routeLoading || locationLoading}
-                  onClick={requestRoutePreview}
+                  onClick={() => requestRoutePreview()}
                   type="button"
                 >
                   {locationLoading ? "Locating…" : routeLoading ? "Finding route…" : "Use my location"}
@@ -635,7 +706,7 @@ export default function MapPage({ search, setSearch }) {
               )}
               {routePreview && (
                 <button
-                  className="rounded-lg bg-[#2786c2] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#176ba5]"
+                  className="rounded-lg bg-[#2786c2] px-5 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#176ba5]"
                   disabled={animateRoute || routeLoading}
                   onClick={() => setAnimateRoute(true)}
                   type="button"

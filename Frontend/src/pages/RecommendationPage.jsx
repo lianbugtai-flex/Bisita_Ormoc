@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { places } from "../data/ormocPlaces.js";
 
 const categories = ["All", "Restaurants", "Tourist Spots", "Cafes", "Parks"];
 
-function PlaceDetails({ place, saved, onClose, onToggleSave }) {
+function PlaceDetails({ place, onClose, onPlanRoute }) {
   if (!place) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-[#10263d]/55 p-4" onClick={onClose} role="presentation">
@@ -28,10 +29,10 @@ function PlaceDetails({ place, saved, onClose, onToggleSave }) {
           <p className="mt-5 text-sm leading-6 text-[#586e83]">{place.description}</p>
           <button
             className="mt-6 w-full rounded-xl bg-[#0b579f] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#08477f]"
-            onClick={() => onToggleSave(place)}
+            onClick={() => onPlanRoute(place)}
             type="button"
           >
-            {saved ? "Remove from my places" : "Save to my places"}
+            Plan my route
           </button>
         </div>
       </section>
@@ -40,12 +41,10 @@ function PlaceDetails({ place, saved, onClose, onToggleSave }) {
 }
 
 export default function RecommendationPage({ search }) {
-  const { user, savePlace, removeSavedPlace } = useAuth();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [category, setCategory] = useState("All");
   const [selectedPlace, setSelectedPlace] = useState(null);
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
-  const [savingPlace, setSavingPlace] = useState("");
 
   const filteredPlaces = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -58,26 +57,6 @@ export default function RecommendationPage({ search }) {
       return categoryMatches && searchMatches;
     });
   }, [category, search]);
-
-  const toggleSavedPlace = async (place) => {
-    setError("");
-    setNotice("");
-    setSavingPlace(place.id);
-    try {
-      const saved = user?.savedPlaces?.includes(place.id);
-      if (saved) {
-        await removeSavedPlace(place.id);
-        setNotice(`${place.name} removed from My Places.`);
-      } else {
-        await savePlace(place.id);
-        setNotice(`${place.name} saved to My Places.`);
-      }
-    } catch (requestError) {
-      setError(requestError.message || "Unable to update My Places.");
-    } finally {
-      setSavingPlace("");
-    }
-  };
 
   return (
     <div className="mx-auto max-w-[1240px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
@@ -109,9 +88,6 @@ export default function RecommendationPage({ search }) {
           </button>
         ))}
       </div>
-
-      {notice && <p className="mb-4 text-sm font-medium text-emerald-700" role="status">{notice}</p>}
-      {error && <p className="mb-4 text-sm font-medium text-rose-700" role="alert">{error}</p>}
 
       {filteredPlaces.length ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -147,11 +123,8 @@ export default function RecommendationPage({ search }) {
 
       <PlaceDetails
         onClose={() => setSelectedPlace(null)}
-        onToggleSave={(place) => {
-          if (!savingPlace) toggleSavedPlace(place);
-        }}
+        onPlanRoute={(place) => navigate("/home/map", { state: { planDestinationId: place.id } })}
         place={selectedPlace}
-        saved={selectedPlace ? user?.savedPlaces?.includes(selectedPlace.id) : false}
       />
     </div>
   );
