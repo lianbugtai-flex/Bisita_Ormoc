@@ -12,7 +12,7 @@ export default function HelpButton() {
   return (
     <>
       {open && (
-        <div className="fixed bottom-20 right-5 z-50 w-[min(340px,calc(100vw-2.5rem))] rounded-2xl border border-[#dce6f0] bg-white p-4 text-[#25425d] shadow-2xl sm:right-6">
+        <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-5 z-50 w-[min(340px,calc(100vw-2.5rem))] rounded-2xl border border-[#dce6f0] bg-white p-4 text-[#25425d] shadow-2xl sm:bottom-20 sm:right-6">
           <div className="mb-3 flex items-center justify-between">
             <b className="text-sm">Need help?</b>
             <button className="rounded-lg px-2 py-1 text-[#71839a] hover:bg-[#f2f6fa]" onClick={() => setOpen(false)} aria-label="Close" type="button">✕</button>
@@ -28,7 +28,7 @@ export default function HelpButton() {
         </div>
       )}
       <button
-        className="fixed bottom-5 right-5 z-50 rounded-full bg-[#07599f] px-5 py-3.5 text-xs font-bold text-white shadow-xl shadow-blue-900/20 transition hover:bg-[#08477f] sm:right-6"
+        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-5 z-50 rounded-full bg-[#07599f] px-5 py-3.5 text-xs font-bold text-white shadow-xl shadow-blue-900/20 transition hover:bg-[#08477f] sm:bottom-5 sm:right-6"
         onClick={() => setOpen(!open)}
         type="button"
       >

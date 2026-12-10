@@ -325,7 +325,7 @@ export default function AdminDashboard() {
     <div className="min-h-screen bg-cloud text-deep-sea">
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-mist bg-white px-4 sm:px-7">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-deep-sea text-xl text-white">⌖</span>
+          <img alt="" className="size-10 shrink-0 rounded-xl object-cover" src="/images/bisita-ormoc-logo.png" />
           <span className="whitespace-nowrap text-lg font-bold">
             Bisita <span className="font-normal text-ocean">Ormoc</span>
           </span>

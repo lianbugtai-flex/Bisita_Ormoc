@@ -16,7 +16,7 @@ export default function AuthLayout({ image, badge, headline, subtext, showBack, 
         <div className="panel-inner">
           {showBack && <button className="back" onClick={() => navigate(-1)}>‹ Back</button>}
           <div className="brand">
-            <span className="logo">📍</span>
+            <img alt="" className="logo size-10 rounded-xl object-cover" src="/images/bisita-ormoc-logo.png" />
             <span><b>Bisita</b> Ormoc</span>
           </div>
           {children}

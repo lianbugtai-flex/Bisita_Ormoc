@@ -16,13 +16,13 @@ function initials(username = "") {
     .join("");
 }
 
-export default function UserLayout({ user, search, onSearchChange, children }) {
+export default function UserLayout({ user, search, onSearchChange, children, isMapPage }) {
   return (
     <div className="min-h-screen bg-[#f5f8fc] text-[#152b43]">
       <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-[#dce6f0] bg-white px-4 sm:px-7">
         <div className="flex min-w-0 items-center gap-3">
           <Link aria-label="Bisita Ormoc home" className="flex shrink-0 items-center gap-3" to="/home/map">
-            <span className="grid size-10 place-items-center rounded-xl bg-[#0b579f] text-xl text-white shadow-lg shadow-blue-900/20">⌖</span>
+            <img alt="" className="size-10 rounded-xl object-cover shadow-lg shadow-blue-900/20" src="/images/bisita-ormoc-logo.png" />
             <span className="whitespace-nowrap text-lg font-bold text-[#124b7e]">
               Bisita <span className="font-normal text-[#287cb8]">Ormoc</span>
             </span>
@@ -49,8 +49,8 @@ export default function UserLayout({ user, search, onSearchChange, children }) {
       </header>
 
       <div className="flex min-h-[calc(100vh-72px)] flex-col md:flex-row">
-        <aside className="z-10 flex w-full shrink-0 flex-col border-b border-[#dce6f0] bg-white px-3 py-4 md:min-h-[calc(100vh-72px)] md:w-[238px] md:border-b-0 md:border-r md:px-4 md:py-7">
-          <div className="px-3 pb-5">
+        <aside className="fixed inset-x-0 bottom-0 z-40 flex w-full shrink-0 flex-col border-t border-[#dce6f0] bg-white px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgb(15_35_55/8%)] md:static md:min-h-[calc(100vh-72px)] md:w-[238px] md:border-r md:border-t-0 md:px-4 md:py-7 md:shadow-none">
+          <div className="hidden px-3 pb-5 md:block">
             <p className="text-[11px] font-extrabold uppercase tracking-[0.17em] text-[#3383c1]">Explore Ormoc</p>
             <p className="mt-2 text-sm text-[#40556c]">Your city companion</p>
           </div>
@@ -59,7 +59,7 @@ export default function UserLayout({ user, search, onSearchChange, children }) {
             {navigation.map((item) => (
               <NavLink
                 className={({ isActive }) =>
-                  `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold transition ${
+                  `flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition md:flex-row md:gap-3 md:px-3 md:py-3 md:text-sm ${
                     isActive
                       ? "bg-[#e6f0f9] text-[#0b579f]"
                       : "text-[#61768e] hover:bg-[#f4f7fb]"
@@ -68,8 +68,8 @@ export default function UserLayout({ user, search, onSearchChange, children }) {
                 key={item.path}
                 to={item.path}
               >
-                <span aria-hidden="true" className="w-5 text-center text-lg">{item.icon}</span>
-                <span>{item.label}</span>
+                <span aria-hidden="true" className="w-5 text-center text-base md:text-lg">{item.icon}</span>
+                <span className="max-w-full truncate">{item.label}</span>
               </NavLink>
             ))}
           </nav>
@@ -88,7 +88,7 @@ export default function UserLayout({ user, search, onSearchChange, children }) {
           </div>
         </aside>
 
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className={`min-w-0 flex-1 ${isMapPage ? "" : "pb-20 md:pb-0"}`}>{children}</main>
       </div>
       <HelpButton />
     </div>

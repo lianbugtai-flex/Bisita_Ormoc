@@ -22,7 +22,7 @@ export default function UserPages() {
   if (!Page) return <Navigate to="/home/map" replace />;
 
   return (
-    <UserLayout onSearchChange={setSearch} search={search} user={user}>
+    <UserLayout isMapPage={section === "map"} onSearchChange={setSearch} search={search} user={user}>
       <Page search={search} setSearch={setSearch} />
     </UserLayout>
   );

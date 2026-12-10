@@ -10,10 +10,10 @@ import {
 } from "../data/routePreview.js";
 import { requestLocalRoute } from "../data/localRouting.js";
 
-const cityBounds = L.latLngBounds([10.8781395, 124.47717], [11.15655, 124.7897305]);
 const philippinesBounds = L.latLngBounds([4, 116], [21.5, 127.5]);
 const mapBounds = L.latLngBounds([3.8, 115.8], [21.7, 127.7]);
 const cityCenter = [11.0052622, 124.6090638];
+const cityZoom = 14;
 const boundaryLatLng = ormocBoundary.map(([longitude, latitude]) => [latitude, longitude]);
 const initialRoutingProfile = ["walking", "driving"].includes(import.meta.env.VITE_ROUTING_PROFILE)
   ? import.meta.env.VITE_ROUTING_PROFILE
@@ -137,7 +137,7 @@ function OrmocMap({
         chooseDestinationRef.current([event.latlng.lat, event.latlng.lng]);
       }
     });
-    map.fitBounds(cityBounds, { padding: [28, 28] });
+    map.setView(cityCenter, cityZoom);
     mapRef.current = map;
     setReady(true);
 
@@ -354,7 +354,7 @@ function OrmocMap({
         <button aria-label="Zoom in" className="grid size-11 place-items-center border-b border-[#e5ebf1] text-lg font-bold text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.zoomIn()} type="button">+</button>
         <button aria-label="Zoom out" className="grid size-11 place-items-center border-b border-[#e5ebf1] text-lg text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.zoomOut()} type="button">−</button>
         <button aria-label="Show the Philippines" className="grid size-11 place-items-center border-b border-[#e5ebf1] text-xs font-bold text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.fitBounds(philippinesBounds, { padding: [28, 28] })} type="button">PH</button>
-        <button aria-label="Show Ormoc City" className="grid size-11 place-items-center text-xl text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.fitBounds(cityBounds, { padding: [28, 28] })} type="button">◎</button>
+        <button aria-label="Show Ormoc City" className="grid size-11 place-items-center text-xl text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.flyTo(cityCenter, cityZoom, { duration: 0.7 })} type="button">◎</button>
       </div>
 
       <div className="absolute bottom-4 left-4 z-[400] rounded-lg bg-white/90 px-3 py-2 text-[11px] text-[#63768a] shadow-sm">
@@ -546,7 +546,7 @@ export default function MapPage({ search, setSearch }) {
   const handleAnimationComplete = () => setAnimateRoute(false);
 
   return (
-    <section className="relative h-[calc(100vh-72px)] min-h-[600px]">
+    <section className="relative h-[calc(100dvh-144px)] min-h-[460px] md:h-[calc(100vh-72px)] md:min-h-[600px]">
       <OrmocMap
         onSelectPlace={selectPlace}
         onSearchChange={setSearch}
