@@ -39,12 +39,12 @@ router.post("/register", async (req, res) => {
     const email = req.body.email?.trim().toLowerCase();
     const username = req.body.username?.trim();
     const { password } = req.body;
-    if (!email || !username || !password)
+    if (!email || !username || typeof password !== "string")
       return res.status(400).json({ message: "Enter your Gmail, username, and password." });
     if (!validEmail(email))
       return res.status(400).json({ message: "Enter a valid email address." });
-    if (password.length < 6)
-      return res.status(400).json({ message: "Password must be at least 6 characters." });
+    if (password.length < 8)
+      return res.status(400).json({ message: "Password must be at least 8 characters." });
 
     const exists = await User.findOne({
       $or: [{ email: email.toLowerCase() }, { username }],

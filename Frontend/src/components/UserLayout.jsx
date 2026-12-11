@@ -1,5 +1,6 @@
 import { Link, NavLink } from "react-router-dom";
 import HelpButton from "./HelpButton.jsx";
+import WeatherCard from "./WeatherCard.jsx";
 
 const navigation = [
   { path: "/home/map", label: "Map", icon: "◫" },
@@ -81,11 +82,7 @@ export default function UserLayout({ user, search, onSearchChange, children, isM
             Welcome &amp; account access <span aria-hidden="true">›</span>
           </Link>
 
-          <div className="mt-auto hidden rounded-2xl bg-gradient-to-br from-[#07599f] to-[#3188bd] p-4 text-white shadow-lg shadow-blue-900/15 md:block">
-            <p className="text-xs font-bold uppercase tracking-wide text-white/75">Explore locally</p>
-            <p className="mt-2 text-sm font-bold">Ormoc City</p>
-            <p className="mt-1 text-[11px] text-white/80">Discover places around your city</p>
-          </div>
+          <WeatherCard />
         </aside>
 
         <main className={`min-w-0 flex-1 ${isMapPage ? "" : "pb-20 md:pb-0"}`}>{children}</main>
