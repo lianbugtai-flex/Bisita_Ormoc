@@ -82,7 +82,7 @@ export default function UserLayout({ user, search, onSearchChange, children, isM
             Welcome &amp; account access <span aria-hidden="true">›</span>
           </Link>
 
-          <WeatherCard />
+          <WeatherCard isMapPage={isMapPage} />
         </aside>
 
         <main className={`min-w-0 flex-1 ${isMapPage ? "" : "pb-20 md:pb-0"}`}>{children}</main>

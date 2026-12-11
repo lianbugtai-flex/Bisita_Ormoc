@@ -14,6 +14,12 @@ const philippinesBounds = L.latLngBounds([4, 116], [21.5, 127.5]);
 const mapBounds = L.latLngBounds([3.8, 115.8], [21.7, 127.7]);
 const cityCenter = [11.0052622, 124.6090638];
 const cityZoom = 14;
+const parishChurch = {
+  id: "saints-peter-and-paul-parish-church",
+  name: "Saints Peter and Paul Parish Church",
+  category: "Church",
+  coordinates: [11.0055673, 124.6096783],
+};
 const boundaryLatLng = ormocBoundary.map(([longitude, latitude]) => [latitude, longitude]);
 const initialRoutingProfile = ["walking", "driving"].includes(import.meta.env.VITE_ROUTING_PROFILE)
   ? import.meta.env.VITE_ROUTING_PROFILE
@@ -82,6 +88,7 @@ function OrmocMap({
   onSelectPlace,
   routePreview,
   animateRoute,
+  selectedDestination,
   choosingOrigin,
   choosingDestination,
   hidePlaceChips,
@@ -93,6 +100,7 @@ function OrmocMap({
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerGroupRef = useRef(null);
+  const destinationMarkerGroupRef = useRef(null);
   const routeGroupRef = useRef(null);
   const markerRefs = useRef(new Map());
   const choosingOriginRef = useRef(choosingOrigin);
@@ -129,6 +137,7 @@ function OrmocMap({
       weight: 2,
     }).addTo(map);
     markerGroupRef.current = L.layerGroup().addTo(map);
+    destinationMarkerGroupRef.current = L.layerGroup().addTo(map);
     routeGroupRef.current = L.layerGroup().addTo(map);
     map.on("click", (event) => {
       if (choosingOriginRef.current) {
@@ -147,6 +156,7 @@ function OrmocMap({
       map.remove();
       mapRef.current = null;
       markerGroupRef.current = null;
+      destinationMarkerGroupRef.current = null;
       routeGroupRef.current = null;
     };
   }, []);
@@ -183,12 +193,35 @@ function OrmocMap({
         });
         groupedPlaces.forEach((place) => markerRefs.current.set(place.id, marker));
       });
+
+      const churchMarker = L.marker(parishChurch.coordinates, {
+        icon: makeMarkerIcon(),
+        title: parishChurch.name,
+        zIndexOffset: 1000,
+      })
+        .bindPopup(`<strong>${parishChurch.name}</strong><br><span>Ormoc City, Leyte</span>`)
+        .addTo(group);
+      churchMarker.on("click", () => onSelectPlace(parishChurch));
     };
 
     renderMarkers();
     map.on("zoomend", renderMarkers);
     return () => map.off("zoomend", renderMarkers);
   }, [onSelectPlace, ready, visiblePlaces]);
+
+  useEffect(() => {
+    const group = destinationMarkerGroupRef.current;
+    if (!ready || !group) return;
+
+    group.clearLayers();
+    if (selectedDestination) {
+      L.marker(selectedDestination.coordinates, {
+        icon: makeMarkerIcon(),
+        title: selectedDestination.name,
+        zIndexOffset: 1000,
+      }).addTo(group);
+    }
+  }, [ready, selectedDestination]);
 
   useEffect(() => {
     const group = routeGroupRef.current;
@@ -316,7 +349,7 @@ function OrmocMap({
   };
 
   return (
-    <div className="relative h-full min-h-[540px] overflow-hidden bg-[#eaf1ed]">
+    <div className="relative h-full min-h-0 overflow-hidden bg-[#eaf1ed]">
       <div aria-label="Map of the Philippines" className="absolute inset-0" ref={containerRef} role="application" />
       <div className="pointer-events-none absolute inset-x-0 top-0 z-[400] flex justify-center px-4 pt-6 sm:pt-7">
         <div className="pointer-events-auto flex w-full max-w-[560px] items-center gap-3 rounded-2xl border border-[#e3eaf1] bg-white px-5 py-3.5 text-[#4786b7] shadow-xl shadow-slate-900/10">
@@ -546,7 +579,7 @@ export default function MapPage({ search, setSearch }) {
   const handleAnimationComplete = () => setAnimateRoute(false);
 
   return (
-    <section className="relative h-[calc(100dvh-144px)] min-h-[460px] md:h-[calc(100vh-72px)] md:min-h-[600px]">
+    <section className="relative isolate h-[calc(100dvh-144px-env(safe-area-inset-bottom))] md:h-[calc(100vh-72px)] md:min-h-[600px]">
       <OrmocMap
         onSelectPlace={selectPlace}
         onSearchChange={setSearch}
@@ -554,6 +587,7 @@ export default function MapPage({ search, setSearch }) {
         visiblePlaces={visiblePlaces}
         routePreview={routePreview}
         animateRoute={animateRoute}
+        selectedDestination={selectedPlace?.category === "Map point" ? selectedPlace : null}
         choosingOrigin={choosingOrigin}
         choosingDestination={choosingDestination}
         hidePlaceChips={Boolean(selectedPlace) || choosingOrigin || choosingDestination}

@@ -6,6 +6,8 @@ import bcrypt from "bcryptjs";
 import User from "./models/User.js";
 import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
+import photoRoutes from "./routes/photos.js";
+import adminPhotoRoutes from "./routes/adminPhotos.js";
 
 dotenv.config();
 const app = express();
@@ -15,7 +17,9 @@ app.use(express.json());
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 app.use("/api/auth", authRoutes);
+app.use("/api/admin/photos", adminPhotoRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/photos", photoRoutes);
 
 const PORT = process.env.PORT || 5000;
 const mongoUri = process.env.MONGO_URI?.trim();

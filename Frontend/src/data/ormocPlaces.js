@@ -15,7 +15,7 @@ export const places = [
     rating: 4.7,
     image: "https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=1200&q=85",
     description: "A local resort destination for a relaxing meal and a day by the water.",
-    coordinates: [11.008, 124.603],
+    coordinates: [10.9903964, 124.6211193],
   },
   {
     id: "alto-peak",

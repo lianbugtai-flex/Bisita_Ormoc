@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { places } from "../data/ormocPlaces.js";
 import api from "../api.js";
 
 const pageSize = 5;
@@ -292,6 +293,153 @@ function UserManagement() {
   );
 }
 
+function PendingPhotoCard({ photo, processing, onApprove, onReject }) {
+  const [imageUrl, setImageUrl] = useState("");
+  const [imageError, setImageError] = useState("");
+  const placeName = places.find((place) => place.id === photo.placeId)?.name || photo.placeId;
+
+  useEffect(() => {
+    let active = true;
+    let objectUrl = "";
+    api.get(`/admin/photos/${photo.id}/image`, { responseType: "blob" })
+      .then(({ data }) => {
+        objectUrl = URL.createObjectURL(data);
+        if (active) setImageUrl(objectUrl);
+        else URL.revokeObjectURL(objectUrl);
+      })
+      .catch((error) => {
+        if (active) {
+          setImageError(error.response?.data?.message || "Unable to load this photo.");
+        }
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [photo.id]);
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-[#dce6f0] bg-white shadow-sm">
+      {imageUrl ? (
+        <img alt={`Photo submitted for ${placeName}`} className="aspect-[4/3] w-full bg-cloud object-cover" src={imageUrl} />
+      ) : (
+        <div className="grid aspect-[4/3] place-items-center bg-cloud px-4 text-center text-xs text-slate-500">
+          {imageError || "Loading photo…"}
+        </div>
+      )}
+      <div className="p-4">
+        <h2 className="font-bold text-slate-800">{placeName}</h2>
+        <p className="mt-1 text-xs text-slate-500">
+          Submitted by {photo.username} · {formatDate(photo.createdAt)}
+        </p>
+        <div className="mt-4 flex gap-2">
+          <button
+            className="flex-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+            disabled={processing || Boolean(imageError)}
+            onClick={() => onApprove(photo)}
+            type="button"
+          >
+            Approve
+          </button>
+          <button
+            className="flex-1 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+            disabled={processing}
+            onClick={() => onReject(photo)}
+            type="button"
+          >
+            Reject & delete
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function PhotoApproval() {
+  const [photos, setPhotos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [processingId, setProcessingId] = useState("");
+
+  const loadPhotos = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const { data } = await api.get("/admin/photos/pending");
+      setPhotos(data.photos);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Unable to load pending photos.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadPhotos();
+  }, []);
+
+  const reviewPhoto = async (photo, action) => {
+    setProcessingId(photo.id);
+    setError("");
+    setNotice("");
+    try {
+      if (action === "approve") {
+        await api.post(`/admin/photos/${photo.id}/approve`);
+        setNotice("Photo approved and now visible at its place.");
+      } else {
+        await api.delete(`/admin/photos/${photo.id}`);
+        setNotice("Photo rejected and permanently deleted.");
+      }
+      setPhotos((current) => current.filter((item) => item.id !== photo.id));
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || "Unable to review this photo.");
+    } finally {
+      setProcessingId("");
+    }
+  };
+
+  return (
+    <>
+      <div className="mb-6">
+        <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-ocean">Content</p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Photo approval</h1>
+        <p className="mt-2 text-sm text-slate-500">Review visitor submissions before they appear in place galleries.</p>
+      </div>
+      {notice && <p className="mb-4 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-sm text-emerald-800" role="status">{notice}</p>}
+      {error && (
+        <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+          <span>{error}</span>
+          <button className="shrink-0 font-semibold underline" onClick={loadPhotos} type="button">Retry</button>
+        </div>
+      )}
+      {loading ? (
+        <p className="rounded-2xl border border-[#dce6f0] bg-white p-10 text-center text-sm text-slate-500">Loading photo submissions…</p>
+      ) : photos.length ? (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {photos.map((photo) => (
+            <PendingPhotoCard
+              key={photo.id}
+              onApprove={(item) => reviewPhoto(item, "approve")}
+              onReject={(item) => reviewPhoto(item, "reject")}
+              photo={photo}
+              processing={processingId === photo.id}
+            />
+          ))}
+        </div>
+      ) : (
+        <section className="grid min-h-56 place-items-center rounded-2xl border border-[#dce6f0] bg-white p-8 text-center shadow-sm">
+          <div>
+            <span aria-hidden="true" className="text-3xl text-ocean">▧</span>
+            <p className="mt-3 font-semibold text-deep-sea">No photos waiting for approval</p>
+            <p className="mt-1 text-sm text-slate-500">New visitor submissions will appear here.</p>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
 function EmptySection({ section }) {
   return (
     <div className="mb-6">
@@ -380,6 +528,8 @@ export default function AdminDashboard() {
           <div className="mx-auto max-w-7xl">
             {activeSection.id === "users" ? (
               <UserManagement />
+            ) : activeSection.id === "photo-approval" ? (
+              <PhotoApproval />
             ) : (
               <EmptySection section={activeSection} />
             )}

@@ -1,9 +1,163 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { places } from "../data/ormocPlaces.js";
+import api from "../api.js";
 
 const categories = ["All", "Restaurants", "Tourist Spots", "Cafes", "Parks"];
+
+function PlacePhotoGallery({ place }) {
+  const [photos, setPhotos] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [busyPhotoId, setBusyPhotoId] = useState("");
+  const [reloadVersion, setReloadVersion] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setLoading(true);
+    setLoadError("");
+
+    api.get("/photos", {
+      params: { placeId: place.id },
+      signal: controller.signal,
+    })
+      .then(({ data }) => {
+        if (active) setPhotos(data.photos);
+      })
+      .catch((error) => {
+        if (active && error.name !== "CanceledError") {
+          setLoadError(error.response?.data?.message || "Unable to load place photos.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [place.id, reloadVersion]);
+
+  const uploadPhoto = async (event) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setLoadError("");
+    setNotice("");
+    try {
+      const formData = new FormData();
+      formData.append("photo", file);
+      formData.append("placeId", place.id);
+      const { data } = await api.post("/photos", formData);
+      setNotice(data.message || "Photo submitted for admin review.");
+    } catch (error) {
+      setLoadError(error.response?.data?.message || "Unable to upload photo.");
+    } finally {
+      setUploading(false);
+      input.value = "";
+    }
+  };
+
+  const toggleLike = async (photo) => {
+    setBusyPhotoId(photo.id);
+    setLoadError("");
+    try {
+      const request = photo.likedByMe
+        ? api.delete(`/photos/${photo.id}/like`)
+        : api.post(`/photos/${photo.id}/like`);
+      const { data } = await request;
+      setPhotos((current) =>
+        current.map((item) =>
+          item.id === photo.id
+            ? { ...item, likedByMe: data.likedByMe, likes: data.likes }
+            : item
+        )
+      );
+    } catch (error) {
+      setLoadError(error.response?.data?.message || "Unable to update photo like.");
+    } finally {
+      setBusyPhotoId("");
+    }
+  };
+
+  const imageBaseUrl = api.defaults.baseURL.replace(/\/$/, "");
+
+  return (
+    <section aria-labelledby="place-photos-title" className="mt-6 border-t border-[#e6edf3] pt-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-base font-bold text-[#19364f]" id="place-photos-title">Visitor photos</h3>
+          <p className="mt-1 text-xs text-[#71839a]">Photos appear here after admin approval.</p>
+        </div>
+        <label className={`cursor-pointer rounded-lg border border-[#cbdce9] px-3 py-2 text-xs font-bold text-[#0b579f] transition hover:bg-[#f2f7fb] ${uploading ? "pointer-events-none opacity-60" : ""}`}>
+          {uploading ? "Uploading…" : "Add a photo"}
+          <input
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            disabled={uploading}
+            onChange={uploadPhoto}
+            type="file"
+          />
+        </label>
+      </div>
+
+      {notice && <p className="mt-3 text-xs font-medium text-emerald-700" role="status">{notice}</p>}
+      {loadError && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700" role="alert">
+          <span>{loadError}</span>
+          <button
+            className="shrink-0 font-bold underline"
+            onClick={() => setReloadVersion((version) => version + 1)}
+            type="button"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <p className="mt-4 text-xs text-[#71839a]">Loading photos…</p>
+      ) : photos.length ? (
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {photos.map((photo) => (
+            <article className="overflow-hidden rounded-xl border border-[#e0e8f0] bg-white" key={photo.id}>
+              <img
+                alt={`Photo shared by ${photo.username} at ${place.name}`}
+                className="aspect-[4/3] w-full bg-[#f2f6fa] object-cover"
+                loading="lazy"
+                src={`${imageBaseUrl}/photos/${photo.id}/image`}
+              />
+              <div className="flex items-center justify-between gap-2 px-2.5 py-2">
+                <span className="truncate text-[10px] font-semibold text-[#52677e]">{photo.username}</span>
+                <button
+                  aria-label={`${photo.likedByMe ? "Unlike" : "Like"} photo by ${photo.username}`}
+                  aria-pressed={photo.likedByMe}
+                  className={`flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs font-bold disabled:opacity-50 ${photo.likedByMe ? "text-rose-600" : "text-[#52677e] hover:text-rose-600"}`}
+                  disabled={busyPhotoId === photo.id}
+                  onClick={() => toggleLike(photo)}
+                  type="button"
+                >
+                  <span aria-hidden="true">{photo.likedByMe ? "♥" : "♡"}</span>
+                  <span>{photo.likes}</span>
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : !loadError ? (
+        <p className="mt-4 rounded-lg bg-[#f5f8fb] px-3 py-4 text-center text-xs text-[#71839a]">
+          No approved photos yet. Share the first one!
+        </p>
+      ) : null}
+    </section>
+  );
+}
 
 function PlaceDetails({ place, onClose, onPlanRoute }) {
   if (!place) return null;
@@ -27,6 +181,7 @@ function PlaceDetails({ place, onClose, onPlanRoute }) {
             <button aria-label="Close place details" className="rounded-lg px-2 py-1 text-xl text-[#71839a] hover:bg-[#f2f6fa]" onClick={onClose} type="button">×</button>
           </div>
           <p className="mt-5 text-sm leading-6 text-[#586e83]">{place.description}</p>
+          <PlacePhotoGallery place={place} />
           <button
             className="mt-6 w-full rounded-xl bg-[#0b579f] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#08477f]"
             onClick={() => onPlanRoute(place)}
