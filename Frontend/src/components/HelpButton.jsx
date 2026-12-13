@@ -10,9 +10,9 @@ const FAQ = [
 export default function HelpButton() {
   const [open, setOpen] = useState(false);
   return (
-    <>
+    <div className="relative shrink-0">
       {open && (
-        <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-5 z-50 w-[min(340px,calc(100vw-2.5rem))] rounded-2xl border border-[#dce6f0] bg-white p-4 text-[#25425d] shadow-2xl sm:bottom-20 sm:right-6">
+        <div className="absolute right-0 top-[calc(100%+0.75rem)] z-[60] w-[min(340px,calc(100vw-2rem))] rounded-2xl border border-[#dce6f0] bg-white p-4 text-[#25425d] shadow-2xl">
           <div className="mb-3 flex items-center justify-between">
             <b className="text-sm">Need help?</b>
             <button className="rounded-lg px-2 py-1 text-[#71839a] hover:bg-[#f2f6fa]" onClick={() => setOpen(false)} aria-label="Close" type="button">✕</button>
@@ -28,12 +28,15 @@ export default function HelpButton() {
         </div>
       )}
       <button
-        className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-5 z-50 rounded-full bg-[#07599f] px-5 py-3.5 text-xs font-bold text-white shadow-xl shadow-blue-900/20 transition hover:bg-[#08477f] sm:bottom-5 sm:right-6"
+        aria-expanded={open}
+        aria-label="Need help?"
+        className="flex items-center gap-1.5 rounded-full bg-[#07599f] px-3 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-900/20 transition hover:bg-[#08477f] sm:px-4"
         onClick={() => setOpen(!open)}
         type="button"
       >
-        ☏ &nbsp;Need help?
+        <span aria-hidden="true">☏</span>
+        <span className="max-[380px]:hidden">Need help?</span>
       </button>
-    </>
+    </div>
   );
 }

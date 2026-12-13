@@ -51,6 +51,17 @@ test("place identifiers and category values are valid", () => {
   }
 });
 
+test("every place has five distinct carousel images", () => {
+  for (const place of places) {
+    const images = [
+      place.image,
+      ...place.galleryImages.filter((image) => image !== place.image),
+    ].slice(0, 5);
+    assert.equal(images.length, 5, `${place.name} must have five carousel images`);
+    assert.equal(new Set(images).size, 5, `${place.name} carousel images must be unique`);
+  }
+});
+
 test("OSRM GeoJSON routes are converted to Leaflet coordinates and route metrics", () => {
   const plaza = places.find((place) => place.id === "ormoc-plaza");
   const sabinResort = places.find((place) => place.id === "sabin-resort");

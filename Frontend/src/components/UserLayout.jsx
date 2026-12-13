@@ -40,13 +40,16 @@ export default function UserLayout({ user, search, onSearchChange, children, isM
             <span className="rounded border border-[#d2ddeb] bg-white px-1.5 text-xs">⌘ K</span>
           </label>
         </div>
-        <Link
-          aria-label={`Open ${user?.username || "user"} account`}
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-[#dcecf6] font-bold text-[#07599f]"
-          to="/home/account"
-        >
-          {initials(user?.username) || "U"}
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          {!isMapPage && <HelpButton />}
+          <Link
+            aria-label={`Open ${user?.username || "user"} account`}
+            className="grid size-10 shrink-0 place-items-center rounded-full bg-[#dcecf6] font-bold text-[#07599f]"
+            to="/home/account"
+          >
+            {initials(user?.username) || "U"}
+          </Link>
+        </div>
       </header>
 
       <div className="flex min-h-[calc(100vh-72px)] flex-col md:flex-row">
@@ -87,7 +90,11 @@ export default function UserLayout({ user, search, onSearchChange, children, isM
 
         <main className={`min-w-0 flex-1 ${isMapPage ? "" : "pb-20 md:pb-0"}`}>{children}</main>
       </div>
-      <HelpButton />
+      {isMapPage && (
+        <div className="fixed right-4 top-[calc(72px+5.5rem)] z-[1000] md:right-6">
+          <HelpButton />
+        </div>
+      )}
     </div>
   );
 }

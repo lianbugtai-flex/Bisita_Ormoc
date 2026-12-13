@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { places } from "../data/ormocPlaces.js";
@@ -6,7 +6,88 @@ import api from "../api.js";
 
 const categories = ["All", "Restaurants", "Tourist Spots", "Cafes", "Parks"];
 
-function PlacePhotoGallery({ place }) {
+function PlaceHeroCarousel({ place, photos }) {
+  const imageBaseUrl = api.defaults.baseURL.replace(/\/$/, "");
+  const slides = [
+    { src: place.image, alt: "" },
+    ...photos.slice(0, 4).map((photo) => ({
+      src: `${imageBaseUrl}/photos/${photo.id}/image`,
+      alt: `Photo shared by ${photo.username} at ${place.name}`,
+    })),
+    ...(place.galleryImages || [])
+      .filter((image) => image !== place.image)
+      .map((src) => ({ src, alt: "" })),
+  ].slice(0, 5);
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
+
+  useEffect(() => {
+    setActiveSlideIndex(0);
+  }, [place.id]);
+
+  useEffect(() => {
+    if (slides.length < 2) return undefined;
+    const intervalId = window.setInterval(() => {
+      setActiveSlideIndex((index) => (index + 1) % slides.length);
+    }, 8000);
+    return () => window.clearInterval(intervalId);
+  }, [place.id, slides.length]);
+
+  const showSlide = (index) => {
+    setActiveSlideIndex((index + slides.length) % slides.length);
+  };
+
+  return (
+    <div className="relative h-56 overflow-hidden bg-[#e8eef4]">
+      {slides.map((slide, index) => (
+        <img
+          alt={slide.alt}
+          aria-hidden={index !== activeSlideIndex}
+          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
+            index === activeSlideIndex ? "opacity-100" : "opacity-0"
+          }`}
+          key={slide.src}
+          src={slide.src}
+        />
+      ))}
+      {slides.length > 1 && (
+        <>
+          <button
+            aria-label="Show previous photo"
+            className="absolute left-3 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-xl text-white transition hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-white"
+            onClick={() => showSlide(activeSlideIndex - 1)}
+            type="button"
+          >
+            ‹
+          </button>
+          <button
+            aria-label="Show next photo"
+            className="absolute right-3 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-xl text-white transition hover:bg-black/65 focus-visible:outline-2 focus-visible:outline-white"
+            onClick={() => showSlide(activeSlideIndex + 1)}
+            type="button"
+          >
+            ›
+          </button>
+          <div aria-label="Slideshow controls" className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-2">
+            {slides.map((slide, index) => (
+              <button
+                aria-label={`Show photo ${index + 1} of ${slides.length}`}
+                aria-pressed={index === activeSlideIndex}
+                className={`h-2.5 rounded-full transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
+                  index === activeSlideIndex ? "w-6 bg-white" : "w-2.5 bg-white/70 hover:bg-white"
+                }`}
+                key={slide.src}
+                onClick={() => showSlide(index)}
+                type="button"
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function PlacePhotoGallery({ place, onPhotosLoaded }) {
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -26,7 +107,10 @@ function PlacePhotoGallery({ place }) {
       signal: controller.signal,
     })
       .then(({ data }) => {
-        if (active) setPhotos(data.photos);
+        if (active) {
+          setPhotos(data.photos);
+          onPhotosLoaded(data.photos);
+        }
       })
       .catch((error) => {
         if (active && error.name !== "CanceledError") {
@@ -160,7 +244,11 @@ function PlacePhotoGallery({ place }) {
 }
 
 function PlaceDetails({ place, onClose, onPlanRoute }) {
+  const [visitorPhotos, setVisitorPhotos] = useState([]);
+  const onPhotosLoaded = useCallback((photos) => setVisitorPhotos(photos), []);
+
   if (!place) return null;
+  const placePhotos = visitorPhotos.filter((photo) => photo.placeId === place.id);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-[#10263d]/55 p-4" onClick={onClose} role="presentation">
       <section
@@ -170,7 +258,7 @@ function PlaceDetails({ place, onClose, onPlanRoute }) {
         onClick={(event) => event.stopPropagation()}
         role="dialog"
       >
-        <img alt="" className="h-56 w-full object-cover" src={place.image} />
+        <PlaceHeroCarousel place={place} photos={placePhotos} />
         <div className="p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
@@ -181,7 +269,7 @@ function PlaceDetails({ place, onClose, onPlanRoute }) {
             <button aria-label="Close place details" className="rounded-lg px-2 py-1 text-xl text-[#71839a] hover:bg-[#f2f6fa]" onClick={onClose} type="button">×</button>
           </div>
           <p className="mt-5 text-sm leading-6 text-[#586e83]">{place.description}</p>
-          <PlacePhotoGallery place={place} />
+          <PlacePhotoGallery onPhotosLoaded={onPhotosLoaded} place={place} />
           <button
             className="mt-6 w-full rounded-xl bg-[#0b579f] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#08477f]"
             onClick={() => onPlanRoute(place)}
