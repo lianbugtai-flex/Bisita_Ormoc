@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import HelpButton from "../components/HelpButton.jsx";
 import { ormocBoundary, places } from "../data/ormocPlaces.js";
 import {
   getRouteBearing,
@@ -383,11 +384,14 @@ function OrmocMap({
         </div>
       )}
 
-      <div className="absolute right-4 top-1/2 z-[400] -translate-y-1/2 overflow-hidden rounded-xl border border-[#dce5ed] bg-white shadow-lg">
-        <button aria-label="Zoom in" className="grid size-11 place-items-center border-b border-[#e5ebf1] text-lg font-bold text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.zoomIn()} type="button">+</button>
-        <button aria-label="Zoom out" className="grid size-11 place-items-center border-b border-[#e5ebf1] text-lg text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.zoomOut()} type="button">−</button>
-        <button aria-label="Show the Philippines" className="grid size-11 place-items-center border-b border-[#e5ebf1] text-xs font-bold text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.fitBounds(philippinesBounds, { padding: [28, 28] })} type="button">PH</button>
-        <button aria-label="Show Ormoc City" className="grid size-11 place-items-center text-xl text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.flyTo(cityCenter, cityZoom, { duration: 0.7 })} type="button">◎</button>
+      <div className="absolute right-4 top-1/2 z-[400] flex -translate-y-1/2 flex-col items-end gap-2">
+        <HelpButton iconOnly />
+        <div className="overflow-hidden rounded-xl border border-[#dce5ed] bg-white shadow-lg">
+          <button aria-label="Zoom in" className="grid size-11 place-items-center border-b border-[#e5ebf1] text-lg font-bold text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.zoomIn()} type="button">+</button>
+          <button aria-label="Zoom out" className="grid size-11 place-items-center border-b border-[#e5ebf1] text-lg text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.zoomOut()} type="button">−</button>
+          <button aria-label="Show the Philippines" className="grid size-11 place-items-center border-b border-[#e5ebf1] text-xs font-bold text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.fitBounds(philippinesBounds, { padding: [28, 28] })} type="button">PH</button>
+          <button aria-label="Show Ormoc City" className="grid size-11 place-items-center text-xl text-[#0b579f] hover:bg-[#f1f6fc]" onClick={() => mapRef.current?.flyTo(cityCenter, cityZoom, { duration: 0.7 })} type="button">◎</button>
+        </div>
       </div>
 
       <div className="absolute bottom-4 left-4 z-[400] rounded-lg bg-white/90 px-3 py-2 text-[11px] text-[#63768a] shadow-sm">

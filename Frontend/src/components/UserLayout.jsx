@@ -37,7 +37,6 @@ export default function UserLayout({ user, search, onSearchChange, children, isM
               placeholder="Search Bisita Ormoc"
               value={search}
             />
-            <span className="rounded border border-[#d2ddeb] bg-white px-1.5 text-xs">⌘ K</span>
           </label>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -90,11 +89,6 @@ export default function UserLayout({ user, search, onSearchChange, children, isM
 
         <main className={`min-w-0 flex-1 ${isMapPage ? "" : "pb-20 md:pb-0"}`}>{children}</main>
       </div>
-      {isMapPage && (
-        <div className="fixed right-4 top-[calc(72px+5.5rem)] z-[1000] md:right-6">
-          <HelpButton />
-        </div>
-      )}
     </div>
   );
 }

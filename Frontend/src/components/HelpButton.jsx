@@ -7,7 +7,7 @@ const FAQ = [
   ["Are my saved places private?", "Yes. Your saved places and visits are tied to your account."],
 ];
 
-export default function HelpButton() {
+export default function HelpButton({ iconOnly = false }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="relative shrink-0">
@@ -30,12 +30,22 @@ export default function HelpButton() {
       <button
         aria-expanded={open}
         aria-label="Need help?"
-        className="flex items-center gap-1.5 rounded-full bg-[#07599f] px-3 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-900/20 transition hover:bg-[#08477f] sm:px-4"
+        className={
+          iconOnly
+            ? "grid size-11 place-items-center rounded-xl bg-[#07599f] text-base font-bold text-white shadow-lg shadow-blue-900/20 transition hover:bg-[#08477f]"
+            : "flex items-center gap-1.5 rounded-full bg-[#07599f] px-3 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-900/20 transition hover:bg-[#08477f] sm:px-4"
+        }
         onClick={() => setOpen(!open)}
         type="button"
       >
-        <span aria-hidden="true">☏</span>
-        <span className="max-[380px]:hidden">Need help?</span>
+        {iconOnly ? (
+          <span aria-hidden="true">?</span>
+        ) : (
+          <>
+            <span aria-hidden="true">☏</span>
+            <span className="max-[380px]:hidden">Need help?</span>
+          </>
+        )}
       </button>
     </div>
   );
