@@ -12,6 +12,7 @@ const sections = [
   { id: "notifications", label: "Notifications", icon: "♧", eyebrow: "Communications" },
   { id: "support", label: "Support inbox", icon: "➤", eyebrow: "User care" },
   { id: "photo-approval", label: "Photo approval", icon: "▧", eyebrow: "Content" },
+  { id: "account", label: "Account", icon: "♙", eyebrow: "Administrator" },
 ];
 
 function initials(username = "") {
@@ -549,6 +550,132 @@ function NotificationManagement() {
   );
 }
 
+function AdminAccount({ user, updateProfile, changePassword, onSignOut }) {
+  const [username, setUsername] = useState(user?.username || "");
+  const [email, setEmail] = useState(user?.email || "");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+
+  const saveProfile = async (event) => {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    setSavingProfile(true);
+    try {
+      await updateProfile({ username, email });
+      setNotice("Account details updated.");
+    } catch (saveError) {
+      setError(saveError.message || "Unable to update account details.");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const savePassword = async (event) => {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    if (newPassword !== confirmPassword) {
+      setError("The new passwords do not match.");
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await changePassword({ currentPassword, newPassword });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setNotice("Password updated.");
+    } catch (saveError) {
+      setError(saveError.message || "Unable to change password.");
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-ocean">Administrator</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Account</h1>
+      <p className="mt-2 text-sm text-slate-600">Manage your administrator profile and sign-in security.</p>
+
+      {error && <p className="mt-5 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{error}</p>}
+      {notice && <p className="mt-5 rounded-xl bg-emerald-50 px-4 py-3 text-sm text-emerald-700" role="status">{notice}</p>}
+
+      <form className="mt-6 rounded-2xl border border-[#dce6f0] bg-white p-5 shadow-sm sm:p-6" onSubmit={saveProfile}>
+        <h2 className="text-lg font-bold text-deep-sea">Profile details</h2>
+        <label className="mt-4 block text-sm font-semibold text-[#25425d]">
+          Username
+          <input className="mt-1.5 w-full rounded-xl border border-[#d7e3f0] px-4 py-3 outline-none focus:border-ocean" minLength={3} onChange={(event) => setUsername(event.target.value)} required value={username} />
+        </label>
+        <label className="mt-4 block text-sm font-semibold text-[#25425d]">
+          Email
+          <input className="mt-1.5 w-full rounded-xl border border-[#d7e3f0] px-4 py-3 outline-none focus:border-ocean" onChange={(event) => setEmail(event.target.value)} required type="email" value={email} />
+        </label>
+        <p className="mt-3 text-xs text-slate-500">Role: Administrator</p>
+        <button className="mt-5 rounded-xl bg-deep-sea px-5 py-3 text-sm font-bold text-white hover:bg-ocean disabled:opacity-60" disabled={savingProfile} type="submit">
+          {savingProfile ? "Saving..." : "Save profile"}
+        </button>
+      </form>
+
+      <form className="mt-5 rounded-2xl border border-[#dce6f0] bg-white p-5 shadow-sm sm:p-6" onSubmit={savePassword}>
+        <h2 className="text-lg font-bold text-deep-sea">Change password</h2>
+        <label className="mt-4 block text-sm font-semibold text-[#25425d]">
+          Current password
+          <input autoComplete="current-password" className="mt-1.5 w-full rounded-xl border border-[#d7e3f0] px-4 py-3 outline-none focus:border-ocean" onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />
+        </label>
+        <label className="mt-4 block text-sm font-semibold text-[#25425d]">
+          New password
+          <input autoComplete="new-password" className="mt-1.5 w-full rounded-xl border border-[#d7e3f0] px-4 py-3 outline-none focus:border-ocean" minLength={8} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />
+        </label>
+        <label className="mt-4 block text-sm font-semibold text-[#25425d]">
+          Confirm new password
+          <input autoComplete="new-password" className="mt-1.5 w-full rounded-xl border border-[#d7e3f0] px-4 py-3 outline-none focus:border-ocean" minLength={8} onChange={(event) => setConfirmPassword(event.target.value)} required type="password" value={confirmPassword} />
+        </label>
+        <button className="mt-5 rounded-xl border border-[#cbdbea] px-5 py-3 text-sm font-bold text-deep-sea hover:bg-cloud disabled:opacity-60" disabled={savingPassword} type="submit">
+          {savingPassword ? "Updating..." : "Update password"}
+        </button>
+      </form>
+
+      <section className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#f1d8d8] bg-white p-5 shadow-sm">
+        <div>
+          <h2 className="font-bold text-slate-900">Sign out</h2>
+          <p className="mt-1 text-sm text-slate-600">You’ll be asked to confirm before your session ends.</p>
+        </div>
+        <button className="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-bold text-rose-700 hover:bg-rose-50" onClick={onSignOut} type="button">
+          Sign out
+        </button>
+      </section>
+    </div>
+  );
+}
+
+function SignOutConfirmation({ onCancel, onConfirm }) {
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[#10263d]/55 p-4" onClick={onCancel} role="presentation">
+      <section
+        aria-labelledby="sign-out-title"
+        aria-modal="true"
+        className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+      >
+        <h2 className="text-lg font-bold text-slate-900" id="sign-out-title">Sign out of your account?</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-600">You will need to sign in again to access the admin dashboard.</p>
+        <div className="mt-6 flex justify-end gap-3">
+          <button className="rounded-xl border border-[#d7e3f0] px-4 py-2.5 text-sm font-semibold text-[#25425d] hover:bg-cloud" onClick={onCancel} type="button">Cancel</button>
+          <button className="rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-700" onClick={onConfirm} type="button">Sign out</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function EmptySection({ section }) {
   return (
     <div className="mb-6">
@@ -566,9 +693,10 @@ function EmptySection({ section }) {
 }
 
 export default function AdminDashboard() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateProfile, changePassword } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const sectionId = location.pathname.split("/")[2] || "users";
   const activeSection = sections.find((section) => section.id === sectionId) || sections[1];
 
@@ -587,19 +715,20 @@ export default function AdminDashboard() {
             Bisita <span className="font-normal text-ocean">Ormoc</span>
           </span>
         </div>
-        <button
-          aria-label="Sign out"
-          className="grid size-10 place-items-center rounded-full bg-mist font-bold text-deep-sea"
-          onClick={logout}
-          title={`Sign out ${user?.username || ""}`}
-          type="button"
-        >
-          {initials(user?.username) || "AD"}
-        </button>
+        <div className="flex items-center">
+          <Link
+            aria-label="Open admin account"
+            className="grid size-10 place-items-center rounded-full bg-mist font-bold text-deep-sea"
+            title={`Open ${user?.username || "admin"} account`}
+            to="/admin/account"
+          >
+            {initials(user?.username) || "AD"}
+          </Link>
+        </div>
       </header>
 
       <div className="flex min-h-[calc(100vh-4rem)] flex-col md:flex-row">
-        <aside className="w-full shrink-0 border-b border-mist bg-white px-3 py-4 md:w-60 md:border-b-0 md:border-r md:px-3 md:py-6">
+        <aside className="w-full shrink-0 border-b border-mist bg-white px-3 py-4 md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:self-start md:overflow-y-auto md:w-60 md:border-b-0 md:border-r md:px-3 md:py-6">
           <div className="mb-4 flex items-center gap-3 border-b border-mist px-2 pb-4">
             <span className="grid size-10 place-items-center rounded-full bg-mist font-bold">{initials(user?.username) || "AD"}</span>
             <div className="min-w-0">
@@ -641,12 +770,25 @@ export default function AdminDashboard() {
               <PhotoApproval />
             ) : activeSection.id === "notifications" ? (
               <NotificationManagement />
+            ) : activeSection.id === "account" ? (
+              <AdminAccount
+                changePassword={changePassword}
+                onSignOut={() => setConfirmSignOut(true)}
+                updateProfile={updateProfile}
+                user={user}
+              />
             ) : (
               <EmptySection section={activeSection} />
             )}
           </div>
         </main>
       </div>
+      {confirmSignOut && (
+        <SignOutConfirmation
+          onCancel={() => setConfirmSignOut(false)}
+          onConfirm={logout}
+        />
+      )}
     </div>
   );
 }
