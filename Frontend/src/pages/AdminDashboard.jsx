@@ -440,6 +440,115 @@ function PhotoApproval() {
   );
 }
 
+function NotificationManagement() {
+  const [notifications, setNotifications] = useState([]);
+  const [title, setTitle] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const loadNotifications = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const { data } = await api.get("/admin/notifications");
+      setNotifications(data.notifications);
+    } catch (loadError) {
+      setError(loadError.response?.data?.message || "Unable to load notifications.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadNotifications();
+  }, []);
+
+  const sendNotification = async (event) => {
+    event.preventDefault();
+    setSending(true);
+    setError("");
+    setSuccess("");
+    try {
+      await api.post("/admin/notifications", { title, message });
+      setTitle("");
+      setMessage("");
+      setSuccess("Notification sent to all users.");
+      await loadNotifications();
+    } catch (sendError) {
+      setError(sendError.response?.data?.message || "Unable to send notification.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="mb-6">
+      <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-ocean">Communications</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">Notifications</h1>
+
+      <form className="mt-6 rounded-2xl border border-[#dce6f0] bg-white p-5 shadow-sm" onSubmit={sendNotification}>
+        <h2 className="font-bold text-deep-sea">Send an update to all users</h2>
+        <label className="mt-4 block">
+          <span className="mb-1.5 block text-sm font-semibold text-[#25425d]">Title</span>
+          <input
+            className="w-full rounded-xl border border-[#d7e3f0] px-4 py-3 text-sm outline-none focus:border-ocean focus:ring-2 focus:ring-ocean/15"
+            maxLength={120}
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="Notification title"
+            required
+            value={title}
+          />
+        </label>
+        <label className="mt-4 block">
+          <span className="mb-1.5 block text-sm font-semibold text-[#25425d]">Message</span>
+          <textarea
+            className="min-h-28 w-full resize-y rounded-xl border border-[#d7e3f0] px-4 py-3 text-sm outline-none focus:border-ocean focus:ring-2 focus:ring-ocean/15"
+            maxLength={1000}
+            onChange={(event) => setMessage(event.target.value)}
+            placeholder="Share an update with all regular users..."
+            required
+            value={message}
+          />
+        </label>
+        {error && <p className="mt-3 text-sm font-medium text-red-600" role="alert">{error}</p>}
+        {success && <p className="mt-3 text-sm font-medium text-emerald-700" role="status">{success}</p>}
+        <button
+          className="mt-4 rounded-xl bg-deep-sea px-5 py-3 text-sm font-bold text-white transition hover:bg-ocean disabled:cursor-not-allowed disabled:opacity-60"
+          disabled={sending}
+          type="submit"
+        >
+          {sending ? "Sending..." : "Send notification"}
+        </button>
+      </form>
+
+      <section className="mt-6 rounded-2xl border border-[#dce6f0] bg-white shadow-sm">
+        <div className="border-b border-[#e8eef4] px-5 py-4">
+          <h2 className="font-bold text-deep-sea">Sent notifications</h2>
+        </div>
+        {loading ? (
+          <p className="px-5 py-8 text-center text-sm text-slate-500">Loading notifications...</p>
+        ) : notifications.length ? (
+          notifications.map((notification) => (
+            <article className="border-b border-[#edf2f6] px-5 py-4 last:border-b-0" key={notification.id}>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="font-bold text-deep-sea">{notification.title}</p>
+                <time className="text-xs text-slate-500">{new Date(notification.createdAt).toLocaleString()}</time>
+              </div>
+              <p className="mt-1 text-sm leading-6 text-[#52677e]">{notification.message}</p>
+              <p className="mt-2 text-[11px] font-semibold text-ocean">Sent by {notification.sentBy}</p>
+            </article>
+          ))
+        ) : (
+          <p className="px-5 py-10 text-center text-sm text-slate-500">No notifications sent yet.</p>
+        )}
+      </section>
+    </div>
+  );
+}
+
 function EmptySection({ section }) {
   return (
     <div className="mb-6">
@@ -530,6 +639,8 @@ export default function AdminDashboard() {
               <UserManagement />
             ) : activeSection.id === "photo-approval" ? (
               <PhotoApproval />
+            ) : activeSection.id === "notifications" ? (
+              <NotificationManagement />
             ) : (
               <EmptySection section={activeSection} />
             )}

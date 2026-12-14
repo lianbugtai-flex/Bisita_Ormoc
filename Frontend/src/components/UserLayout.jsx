@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
 import HelpButton from "./HelpButton.jsx";
 import WeatherCard from "./WeatherCard.jsx";
+import api from "../api.js";
 
 const navigation = [
   { path: "/home/map", label: "Map", icon: "◫" },
@@ -18,6 +20,45 @@ function initials(username = "") {
 }
 
 export default function UserLayout({ user, search, onSearchChange, children, isMapPage }) {
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    let active = true;
+    const loadNotifications = async () => {
+      try {
+        const { data } = await api.get("/notifications");
+        if (active) setNotifications(data.notifications);
+      } catch {
+        if (active) setNotifications([]);
+      }
+    };
+    loadNotifications();
+    const interval = window.setInterval(loadNotifications, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [user]);
+
+  const unreadCount = notifications.filter((notification) => !notification.read).length;
+
+  const openNotifications = async () => {
+    setNotificationsOpen((current) => !current);
+  };
+
+  const markAllRead = async () => {
+    await Promise.all(
+      notifications
+        .filter((notification) => !notification.read)
+        .map((notification) => api.patch(`/notifications/${notification.id}/read`))
+    );
+    setNotifications((current) =>
+      current.map((notification) => ({ ...notification, read: true }))
+    );
+  };
+
   return (
     <div className="min-h-screen bg-[#f5f8fc] text-[#152b43]">
       <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-[#dce6f0] bg-white px-4 sm:px-7">
@@ -39,8 +80,45 @@ export default function UserLayout({ user, search, onSearchChange, children, isM
             />
           </label>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="relative flex shrink-0 items-center gap-2">
           {!isMapPage && <HelpButton />}
+          <button
+            aria-expanded={notificationsOpen}
+            aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
+            className="relative grid size-10 shrink-0 place-items-center rounded-full border border-[#d7e3f0] bg-white text-lg text-[#07599f]"
+            onClick={openNotifications}
+            type="button"
+          >
+            <svg aria-hidden="true" className="size-5" fill="none" viewBox="0 0 24 24">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 20h4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" />
+            </svg>
+            {unreadCount > 0 && (
+              <span className="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-[#07599f] px-1 text-[10px] font-bold text-white">
+                {unreadCount > 99 ? "99+" : unreadCount}
+              </span>
+            )}
+          </button>
+          {notificationsOpen && (
+            <div className="absolute right-12 top-[calc(100%+0.75rem)] z-[1100] w-[min(340px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-[#dce6f0] bg-white shadow-2xl">
+              <div className="flex items-center justify-between border-b border-[#e8eef4] px-4 py-3">
+                <b className="text-sm text-[#19364f]">Notifications</b>
+                {unreadCount > 0 && (
+                  <button className="text-xs font-bold text-[#07599f]" onClick={markAllRead} type="button">Mark all read</button>
+                )}
+              </div>
+              <div className="max-h-80 overflow-y-auto">
+                {notifications.length ? notifications.map((notification) => (
+                  <div className={`border-b border-[#edf2f6] px-4 py-3 ${notification.read ? "" : "bg-[#eef5fb]"}`} key={notification.id}>
+                    <p className="text-sm font-bold text-[#19364f]">{notification.title}</p>
+                    <p className="mt-1 text-xs leading-5 text-[#63768a]">{notification.message}</p>
+                    <p className="mt-1 text-[10px] text-[#8a9bad]">{new Date(notification.createdAt).toLocaleString()}</p>
+                  </div>
+                )) : (
+                  <p className="px-4 py-8 text-center text-xs text-[#71839a]">No notifications yet.</p>
+                )}
+              </div>
+            </div>
+          )}
           <Link
             aria-label={`Open ${user?.username || "user"} account`}
             className="grid size-10 shrink-0 place-items-center rounded-full bg-[#dcecf6] font-bold text-[#07599f]"

@@ -8,6 +8,7 @@ import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
 import photoRoutes from "./routes/photos.js";
 import adminPhotoRoutes from "./routes/adminPhotos.js";
+import notificationRoutes from "./routes/notifications.js";
 
 dotenv.config();
 const app = express();
@@ -20,6 +21,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/admin/photos", adminPhotoRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/photos", photoRoutes);
+app.use("/api/notifications", notificationRoutes);
 
 const PORT = process.env.PORT || 5000;
 const mongoUri = process.env.MONGO_URI?.trim();
